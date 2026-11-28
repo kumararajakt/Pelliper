@@ -14,6 +14,7 @@ class AccountController : public QObject
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
     Q_PROPERTY(int accountCount READ accountCount NOTIFY accountsChanged)
+    Q_PROPERTY(bool accountsLoaded READ accountsLoaded NOTIFY accountsChanged)
     Q_PROPERTY(QVariantList accounts READ accounts NOTIFY accountsChanged)
 
 public:
@@ -22,6 +23,7 @@ public:
     bool busy() const { return m_busy; }
     QString errorMessage() const { return m_errorMessage; }
     int accountCount() const { return m_accounts.size(); }
+    bool accountsLoaded() const { return m_accountsLoaded; }
     QVariantList accounts() const;
 
     Q_INVOKABLE void refreshAccounts();
@@ -56,6 +58,7 @@ private:
 
     DaemonClient *m_client = nullptr;
     bool m_busy = false;
+    bool m_accountsLoaded = false;
     QString m_errorMessage;
     QJsonArray m_accounts;
 

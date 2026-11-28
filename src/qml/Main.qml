@@ -294,10 +294,28 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    property bool showingWelcome: accountController.accountCount === 0
+    property string currentViewMode: !accountController.accountsLoaded
+        ? "loading"
+        : (accountController.accountCount === 0 ? "welcome" : "main")
 
-    onShowingWelcomeChanged: {
-        pageStack.replace(showingWelcome ? welcomeAddAccountPage : threePanePage)
+    onCurrentViewModeChanged: {
+        if (currentViewMode === "loading") {
+            pageStack.replace(loadingAccountsPage)
+        } else if (currentViewMode === "welcome") {
+            pageStack.replace(welcomeAddAccountPage)
+        } else {
+            pageStack.replace(threePanePage)
+        }
+    }
+
+    Component {
+        id: loadingAccountsPage
+        Kirigami.Page {
+            Controls.BusyIndicator {
+                anchors.centerIn: parent
+                running: true
+            }
+        }
     }
 
     Component {
@@ -325,6 +343,7 @@ Kirigami.ApplicationWindow {
         Kirigami.Page {
             id: mainPage
             title: i18n("Inbox")
+            globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
             padding: 0
 
             function focusSearch() {
@@ -393,5 +412,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    pageStack.initialPage: accountController.accountCount === 0 ? welcomeAddAccountPage : threePanePage
+    pageStack.initialPage: !accountController.accountsLoaded
+        ? loadingAccountsPage
+        : (accountController.accountCount === 0 ? welcomeAddAccountPage : threePanePage)
 }

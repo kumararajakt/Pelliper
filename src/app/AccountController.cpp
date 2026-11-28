@@ -107,10 +107,11 @@ void AccountController::onResponse(int id, const QJsonObject &result, const QJso
 {
     if (id == m_listReqId) {
         m_listReqId = -1;
+        m_accountsLoaded = true;
         if (error.isEmpty()) {
             m_accounts = result.value(QStringLiteral("accounts")).toArray();
-            Q_EMIT accountsChanged();
         }
+        Q_EMIT accountsChanged();
         return;
     }
 
