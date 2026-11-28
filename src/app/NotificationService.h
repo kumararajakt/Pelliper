@@ -2,6 +2,8 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
+#include <QString>
 
 class DaemonClient;
 
@@ -17,4 +19,7 @@ Q_SIGNALS:
 
 private Q_SLOTS:
     void onNotification(const QString &method, const QJsonObject &params);
+
+private:
+    QSet<QString> m_notifiedKeys;
 };

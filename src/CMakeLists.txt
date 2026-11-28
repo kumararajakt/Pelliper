@@ -43,6 +43,12 @@ ecm_target_qml_sources(pelliper
         qml/pages/WelcomePage.qml
 )
 
+set_source_files_properties(../packaging/pelliper.notifyrc PROPERTIES QT_RESOURCE_ALIAS "pelliper.notifyrc")
+qt_add_resources(pelliper "pelliper_notifyrc"
+    PREFIX "/knotifications6"
+    FILES ../packaging/pelliper.notifyrc
+)
+
 target_link_libraries(pelliper PRIVATE
     Qt6::Core
     Qt6::Gui
