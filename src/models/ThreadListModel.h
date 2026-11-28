@@ -20,6 +20,7 @@ struct ThreadItem {
     bool starred = false;
     bool hasAttachments = false;
     bool bodySynced = false;
+    int threadCount = 1;
 };
 
 class ThreadListModel : public QAbstractListModel
@@ -40,7 +41,8 @@ public:
         UnreadRole,
         StarredRole,
         HasAttachmentsRole,
-        BodySyncedRole
+        BodySyncedRole,
+        ThreadCountRole
     };
 
     explicit ThreadListModel(DaemonClient *client, QObject *parent = nullptr);

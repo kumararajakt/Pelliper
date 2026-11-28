@@ -43,10 +43,16 @@ ColumnLayout {
         { op: "subject:", hint: i18n("an email subject") }
     ]
 
+    onActiveFolderIdChanged: messageList.resetScrollOnNextReset = true
+    onActiveFolderRoleChanged: messageList.resetScrollOnNextReset = true
+
     Timer {
         id: searchDebounce
         interval: 150
-        onTriggered: threadListModel.search(searchField.text, listPane.activeFolderId, false, listPane.activeFolderRole)
+        onTriggered: {
+            messageList.resetScrollOnNextReset = true
+            threadListModel.search(searchField.text, listPane.activeFolderId, false, listPane.activeFolderRole)
+        }
     }
 
     Timer {
@@ -214,7 +220,26 @@ ColumnLayout {
             anchors.fill: parent
             clip: true
             model: threadListModel
+            property real savedContentY: 0
+            property bool resetScrollOnNextReset: false
             onContentYChanged: prefetchDebounce.restart()
+
+            Connections {
+                target: threadListModel
+                function onModelAboutToBeReset() {
+                    messageList.savedContentY = messageList.resetScrollOnNextReset ? 0 : messageList.contentY
+                }
+                function onModelReset() {
+                    const targetY = messageList.savedContentY
+                    messageList.resetScrollOnNextReset = false
+                    if (targetY > 0) {
+                        Qt.callLater(function() {
+                            const maxY = Math.max(0, messageList.contentHeight - messageList.height)
+                            messageList.contentY = Math.min(targetY, maxY)
+                        })
+                    }
+                }
+            }
 
             delegate: Controls.ItemDelegate {
                 width: messageList.width
@@ -223,27 +248,64 @@ ColumnLayout {
                 contentItem: ColumnLayout {
                     spacing: 2
 
-                    // Line 1: Sender (bold if unread) + Right-aligned Timestamp
+                    // Line 1: Unread dot + Sender (bold if unread) + Right-aligned Timestamp
                     RowLayout {
                         Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+                        Rectangle {
+                            visible: model.unread
+                            width: 8
+                            height: 8
+                            radius: 4
+                            Layout.alignment: Qt.AlignVCenter
+                            color: highlighted
+                                ? Kirigami.Theme.highlightedTextColor
+                                : Kirigami.Theme.highlightColor
+                        }
                         Controls.Label {
                             Layout.fillWidth: true
                             text: model.senderName
                             font.bold: model.unread
+                            opacity: model.unread ? 1.0 : 0.8
                             elide: Text.ElideRight
                         }
                         Controls.Label {
                             text: model.timestampText
-                            opacity: 0.65
+                            font.bold: model.unread
+                            opacity: model.unread ? 0.9 : 0.6
                             font.pointSize: Kirigami.Theme.smallFont.pointSize
                         }
                     }
 
-                    // Line 2: Subject
-                    Controls.Label {
+                    // Line 2: Subject + optional thread count badge
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: model.subject.length > 0 ? model.subject : i18n("(No Subject)")
-                        elide: Text.ElideRight
+                        spacing: Kirigami.Units.smallSpacing
+                        Controls.Label {
+                            Layout.fillWidth: true
+                            text: model.subject.length > 0 ? model.subject : i18n("(No Subject)")
+                            font.bold: model.unread
+                            opacity: model.unread ? 1.0 : 0.8
+                            elide: Text.ElideRight
+                        }
+                        Rectangle {
+                            visible: model.threadCount > 1
+                            radius: height / 2
+                            implicitHeight: threadCountLabel.implicitHeight + 2
+                            implicitWidth: Math.max(implicitHeight, threadCountLabel.implicitWidth + 10)
+                            color: highlighted
+                                ? Qt.rgba(1, 1, 1, 0.22)
+                                : Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.14)
+
+                            Controls.Label {
+                                id: threadCountLabel
+                                anchors.centerIn: parent
+                                text: model.threadCount
+                                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                font.bold: true
+                                opacity: 0.85
+                            }
+                        }
                     }
 
                     // Line 3: Body Preview Snippet (toggleable in Settings, fills live once cached)
@@ -267,6 +329,10 @@ ColumnLayout {
                         return
                     }
                     listPane.selectedMessageId = model.messageId
+                    if (model.unread) {
+                        messageController.toggleRead(model.messageId, true)
+                        threadListModel.updateFlagsOptimistic(model.messageId, false, model.starred)
+                    }
                     listPane.messageSelected(model.accountId, model.messageId, model.senderName, model.subject, model.snippet)
                 }
 

@@ -36,6 +36,7 @@ QVariant ThreadListModel::data(const QModelIndex &index, int role) const
     case StarredRole: return it.starred;
     case HasAttachmentsRole: return it.hasAttachments;
     case BodySyncedRole: return it.bodySynced;
+    case ThreadCountRole: return it.threadCount;
     default: return {};
     }
 }
@@ -53,7 +54,8 @@ QHash<int, QByteArray> ThreadListModel::roleNames() const
         { UnreadRole, "unread" },
         { StarredRole, "starred" },
         { HasAttachmentsRole, "hasAttachments" },
-        { BodySyncedRole, "bodySynced" }
+        { BodySyncedRole, "bodySynced" },
+        { ThreadCountRole, "threadCount" }
     };
 }
 
@@ -162,7 +164,8 @@ void ThreadListModel::onResponse(int id, const QJsonObject &result, const QJsonO
             (flags & 1) == 0,
             (flags & 2) != 0,
             m.value(QStringLiteral("has_attachments")).toBool(),
-            m.value(QStringLiteral("body_synced")).toBool()
+            m.value(QStringLiteral("body_synced")).toBool(),
+            qMax(1, m.value(QStringLiteral("thread_count")).toInt(1))
         });
     }
     endResetModel();
@@ -205,7 +208,8 @@ void ThreadListModel::onNotification(const QString &method, const QJsonObject &p
                     (flags & 1) == 0,
                     (flags & 2) != 0,
                     m.value(QStringLiteral("has_attachments")).toBool(),
-                    m.value(QStringLiteral("body_synced")).toBool()
+                    m.value(QStringLiteral("body_synced")).toBool(),
+                    qMax(1, m.value(QStringLiteral("thread_count")).toInt(1))
                 });
             }
             endInsertRows();
