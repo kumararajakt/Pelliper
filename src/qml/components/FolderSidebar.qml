@@ -72,6 +72,9 @@ Rectangle {
                 width: folderList.width
                 rightPadding: folderScrollBar.visible ? folderScrollBar.width + Kirigami.Units.smallSpacing : Kirigami.Units.smallSpacing
                 highlighted: !model.isHeader && ((model.folderId > 0 && model.folderId === sidebar.selectedFolderId) || (model.isUnified && model.folderRole === sidebar.selectedFolderRole && sidebar.selectedFolderId === 0))
+                Controls.ToolTip.visible: hovered && folderNameLabel.truncated
+                Controls.ToolTip.text: model.name
+                Controls.ToolTip.delay: 400
 
                 contentItem: RowLayout {
                     spacing: Kirigami.Units.smallSpacing
@@ -94,6 +97,7 @@ Rectangle {
                         Layout.preferredHeight: Kirigami.Units.iconSizes.small
                     }
                     Controls.Label {
+                        id: folderNameLabel
                         Layout.fillWidth: true
                         text: model.name
                         font.bold: model.isHeader || model.unreadCount > 0
