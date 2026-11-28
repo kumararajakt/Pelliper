@@ -22,9 +22,12 @@ void MessageController::openMessage(qint64 accountId, qint64 messageId)
     m_accountId = accountId;
     m_messageId = messageId;
     m_textPlain.clear();
+    m_rawTextHtml.clear();
     m_textHtml.clear();
     m_attachments.clear();
     m_threadMessages.clear();
+    m_inlineCidPaths.clear();
+    m_pendingInlineAtts.clear();
     m_bodySynced = false;
     Q_EMIT messageChanged();
 
@@ -273,6 +276,19 @@ void MessageController::onResponse(int id, const QJsonObject &result, const QJso
         }
         return;
     }
+    if (m_pendingInlineAtts.contains(id)) {
+        const QString cid = m_pendingInlineAtts.take(id);
+        if (error.isEmpty()) {
+            const QString localPath = result.value(QStringLiteral("local_path")).toString();
+            if (!localPath.isEmpty()) {
+                m_inlineCidPaths.insert(cid, localPath);
+                m_textHtml = resolveInlineCids(m_rawTextHtml);
+                Q_EMIT messageChanged();
+            }
+        }
+        return;
+    }
+
     if (m_pendingAttAction.contains(id)) {
         const QString action = m_pendingAttAction.take(id);
         if (!error.isEmpty()) {
@@ -320,17 +336,41 @@ void MessageController::onResponse(int id, const QJsonObject &result, const QJso
     m_dateText = ts > 0 ? QDateTime::fromSecsSinceEpoch(ts).toString(QStringLiteral("ddd, MMM d, yyyy h:mm AP")) : QString();
 
     m_textPlain = m.value(QStringLiteral("text_plain")).toString();
-    m_textHtml = m.value(QStringLiteral("text_html")).toString();
+    m_rawTextHtml = m.value(QStringLiteral("text_html")).toString();
     m_bodySynced = m.value(QStringLiteral("body_synced")).toBool();
     const int flags = m.value(QStringLiteral("flags_bitmask")).toInt();
     m_unread = (flags & 1) == 0;
     m_starred = (flags & 2) != 0;
 
     m_attachments.clear();
+    m_inlineCidPaths.clear();
+    m_pendingInlineAtts.clear();
     const QJsonArray atts = m.value(QStringLiteral("attachments")).toArray();
     for (const auto &v : atts) {
-        m_attachments.append(v.toObject().toVariantMap());
+        const QJsonObject attObj = v.toObject();
+        m_attachments.append(attObj.toVariantMap());
+        QString cid = attObj.value(QStringLiteral("content_id")).toString().trimmed();
+        if (cid.startsWith(QLatin1Char('<')) && cid.endsWith(QLatin1Char('>'))) {
+            cid = cid.mid(1, cid.size() - 2);
+        }
+        if (!cid.isEmpty()) {
+            const QString localPath = attObj.value(QStringLiteral("local_path")).toString();
+            if (!localPath.isEmpty()) {
+                m_inlineCidPaths.insert(cid, localPath);
+            } else {
+                const qint64 attId = attObj.value(QStringLiteral("id")).toInteger();
+                if (attId > 0) {
+                    QJsonObject params;
+                    params.insert(QStringLiteral("attachment_id"), attId);
+                    const int reqId = m_client->sendRequest(QStringLiteral("attachment.get"), params);
+                    if (reqId > 0) {
+                        m_pendingInlineAtts.insert(reqId, cid);
+                    }
+                }
+            }
+        }
     }
+    m_textHtml = resolveInlineCids(m_rawTextHtml);
 
     m_threadMessages.clear();
     const QJsonArray threadArr = result.value(QStringLiteral("thread")).toArray();
@@ -405,4 +445,17 @@ QString MessageController::formatAddressList(const QString &jsonStr)
         parts.append(name.isEmpty() ? addr : QStringLiteral("%1 <%2>").arg(name, addr));
     }
     return parts.join(QStringLiteral(", "));
+}
+
+QString MessageController::resolveInlineCids(const QString &html) const
+{
+    if (html.isEmpty() || m_inlineCidPaths.isEmpty()) {
+        return html;
+    }
+    QString out = html;
+    for (auto it = m_inlineCidPaths.constBegin(); it != m_inlineCidPaths.constEnd(); ++it) {
+        const QString url = QStringLiteral("pelliper-cid:///%1").arg(it.value());
+        out.replace(QStringLiteral("cid:%1").arg(it.key()), url, Qt::CaseInsensitive);
+    }
+    return out;
 }

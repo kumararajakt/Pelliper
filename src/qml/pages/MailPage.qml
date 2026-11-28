@@ -40,7 +40,6 @@ Kirigami.Page {
             Controls.SplitView.minimumWidth: mainPage.wideScreen ? 240 : 0
             onOpenDrawerRequested: mainPage.openDrawerRequested()
             onMessageSelected: (accountId, messageId, senderName, subject, snippet) => {
-                messageViewPane.allowRemoteImages = false
                 messageController.openMessage(accountId, messageId)
                 mainPage.messageOpened()
             }

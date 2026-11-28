@@ -8,7 +8,6 @@ Item {
     id: viewPane
 
     property bool showBackButton: false
-    property bool allowRemoteImages: false
     property bool preferPlainText: false
     property double pendingSaveAttId: 0
 
@@ -220,19 +219,6 @@ Item {
             elide: Text.ElideRight
         }
 
-        Kirigami.InlineMessage {
-            Layout.fillWidth: true
-            visible: !viewPane.allowRemoteImages && messageController.textHtml.indexOf("http") >= 0
-            type: Kirigami.MessageType.Information
-            text: i18n("Remote images are blocked to protect your privacy.")
-            actions: [
-                Kirigami.Action {
-                    text: i18n("Load Remote Images")
-                    onTriggered: viewPane.allowRemoteImages = true
-                }
-            ]
-        }
-
         Flow {
             visible: messageController.attachments.length > 0
             Layout.fillWidth: true
@@ -352,26 +338,34 @@ Item {
             }
         }
 
-        Controls.ScrollView {
+        Loader {
+            id: bodyLoader
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: messageController.threadMessages.length <= 1
-            Controls.TextArea {
-                readOnly: true
-                wrapMode: TextEdit.Wrap
-                textFormat: (!viewPane.preferPlainText && messageController.textHtml.length > 0)
-                    ? TextEdit.RichText
-                    : TextEdit.PlainText
-                text: {
-                    if (!messageController.bodySynced && messageController.textPlain.length === 0 && messageController.textHtml.length === 0) {
-                        return i18n("Loading message body…")
-                    }
-                    if (!viewPane.preferPlainText && messageController.textHtml.length > 0) {
-                        return messageController.textHtml
-                    }
-                    return messageController.textPlain
+            property bool useWebEngine: typeof hasWebEngine !== "undefined" && hasWebEngine
+                && !viewPane.preferPlainText
+                && messageController.textHtml.length > 0
+            source: useWebEngine ? "HtmlWebView.qml" : "HtmlFallbackView.qml"
+            onLoaded: syncBody()
+            function syncBody() {
+                if (!item) return
+                item.richText = !viewPane.preferPlainText && messageController.textHtml.length > 0
+                if (!messageController.bodySynced && messageController.textPlain.length === 0 && messageController.textHtml.length === 0) {
+                    item.htmlContent = i18n("Loading message body…")
+                } else if (!viewPane.preferPlainText && messageController.textHtml.length > 0) {
+                    item.htmlContent = messageController.textHtml
+                } else {
+                    item.htmlContent = messageController.textPlain
                 }
-                background: null
+            }
+            Connections {
+                target: messageController
+                function onMessageChanged() { bodyLoader.syncBody() }
+            }
+            Connections {
+                target: viewPane
+                function onPreferPlainTextChanged() { bodyLoader.syncBody() }
             }
         }
     }

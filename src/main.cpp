@@ -70,6 +70,15 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("folderModel"), &folderModel);
     engine.rootContext()->setContextProperty(QStringLiteral("threadListModel"), &threadListModel);
 
+#ifdef HAVE_WEBENGINE
+    QWebEngineProfile::defaultProfile()->installUrlSchemeHandler(
+        QByteArrayLiteral("pelliper-cid"),
+        new CidSchemeHandler(&app));
+    engine.rootContext()->setContextProperty(QStringLiteral("hasWebEngine"), true);
+#else
+    engine.rootContext()->setContextProperty(QStringLiteral("hasWebEngine"), false);
+#endif
+
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreationFailed,
@@ -78,12 +87,6 @@ int main(int argc, char *argv[])
         Qt::QueuedConnection);
 
     engine.loadFromModule(QStringLiteral("com.pelliper.app"), QStringLiteral("Main"));
-
-#ifdef HAVE_WEBENGINE
-    QWebEngineProfile::defaultProfile()->installUrlSchemeHandler(
-        QByteArrayLiteral("pelliper-cid"),
-        new CidSchemeHandler(&app));
-#endif
 
     auto showMainWindow = [&engine]() {
         const auto objs = engine.rootObjects();

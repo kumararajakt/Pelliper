@@ -95,6 +95,7 @@ private Q_SLOTS:
 private:
     static QString formatAddressList(const QString &jsonStr);
     static void extractFirstAddress(const QString &jsonStr, QString &nameOut, QString &addrOut);
+    QString resolveInlineCids(const QString &html) const;
 
     DaemonClient *m_client = nullptr;
     int m_getReqId = -1;
@@ -102,6 +103,8 @@ private:
     int m_rawReqId = -1;
     int m_contactsReqId = -1;
     QHash<int, QString> m_pendingAttAction; // reqId -> "open" | destFilePath
+    QHash<int, QString> m_pendingInlineAtts; // reqId -> content_id
+    QHash<QString, QString> m_inlineCidPaths; // content_id -> local_path
     QVariantList m_contactSuggestions;
 
     qint64 m_messageId = 0;
@@ -113,6 +116,7 @@ private:
     QString m_ccText;
     QString m_dateText;
     QString m_textPlain;
+    QString m_rawTextHtml;
     QString m_textHtml;
     bool m_bodySynced = false;
     bool m_unread = false;

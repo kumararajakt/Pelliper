@@ -4,6 +4,7 @@
 
 #include <QBuffer>
 #include <QFile>
+#include <QMimeDatabase>
 #include <QWebEngineUrlRequestJob>
 
 CidSchemeHandler::CidSchemeHandler(QObject *parent)
@@ -16,25 +17,10 @@ void CidSchemeHandler::requestStarted(QWebEngineUrlRequestJob *job)
     const QString path = job->requestUrl().path();
     auto *file = new QFile(path, job);
     if (file->open(QIODevice::ReadOnly)) {
-        job->reply("application/octet-stream", file);
+        const QByteArray mime = QMimeDatabase().mimeTypeForFile(path).name().toUtf8();
+        job->reply(mime.isEmpty() ? QByteArrayLiteral("application/octet-stream") : mime, file);
     } else {
         job->fail(QWebEngineUrlRequestJob::UrlNotFound);
-    }
-}
-
-RemoteImageInterceptor::RemoteImageInterceptor(QObject *parent)
-    : QWebEngineUrlRequestInterceptor(parent)
-{
-}
-
-void RemoteImageInterceptor::interceptRequest(QWebEngineUrlRequestInfo &info)
-{
-    if (m_allowRemote) {
-        return;
-    }
-    const QString scheme = info.requestUrl().scheme();
-    if (scheme == QStringLiteral("http") || scheme == QStringLiteral("https")) {
-        info.block(true);
     }
 }
 

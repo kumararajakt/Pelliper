@@ -30,6 +30,8 @@ ecm_target_qml_sources(pelliper
         qml/components/AppShortcuts.qml
         qml/components/FolderDrawer.qml
         qml/components/FolderSidebar.qml
+        qml/components/HtmlFallbackView.qml
+        qml/components/HtmlWebView.qml
         qml/components/MessageListPane.qml
         qml/components/MessageViewPane.qml
         qml/dialogs/AboutDialog.qml
