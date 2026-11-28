@@ -92,6 +92,7 @@ Item {
         // Action Toolbar
         RowLayout {
             Layout.fillWidth: true
+            Layout.fillHeight: false
             spacing: Kirigami.Units.smallSpacing
 
             Controls.ToolButton {
@@ -119,7 +120,10 @@ Item {
                 display: viewPane.showBackButton ? Controls.AbstractButton.IconOnly : Controls.AbstractButton.TextBesideIcon
                 onClicked: viewPane.forwardRequested()
             }
-            Kirigami.Separator { Layout.fillHeight: true }
+            Kirigami.Separator {
+                Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                Layout.alignment: Qt.AlignVCenter
+            }
             Controls.ToolButton {
                 icon.name: messageController.starred ? "starred-symbolic" : "non-starred-symbolic"
                 text: messageController.starred ? i18n("Starred") : i18n("Star")
@@ -338,11 +342,35 @@ Item {
             }
         }
 
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: messageController.threadMessages.length <= 1
+                && !messageController.bodySynced
+                && messageController.textPlain.length === 0
+                && messageController.textHtml.length === 0
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                spacing: Kirigami.Units.smallSpacing
+                Controls.BusyIndicator {
+                    Layout.alignment: Qt.AlignHCenter
+                    running: parent.parent.visible
+                }
+                Controls.Label {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: i18n("Loading message body…")
+                    opacity: 0.7
+                }
+            }
+        }
+
         Loader {
             id: bodyLoader
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: messageController.threadMessages.length <= 1
+                && (messageController.bodySynced || messageController.textPlain.length > 0 || messageController.textHtml.length > 0)
             property bool useWebEngine: typeof hasWebEngine !== "undefined" && hasWebEngine
                 && !viewPane.preferPlainText
                 && messageController.textHtml.length > 0

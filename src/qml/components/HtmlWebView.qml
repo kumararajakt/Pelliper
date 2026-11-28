@@ -1,9 +1,11 @@
 import QtQuick
 import QtWebEngine
+import org.kde.kirigami as Kirigami
 
 Item {
     id: webRoot
 
+    readonly property bool isDarkTheme: Kirigami.Theme.backgroundColor.hslLightness < 0.5
     property string htmlContent: ""
     property bool richText: true
 
@@ -23,7 +25,8 @@ Item {
     WebEngineView {
         id: webView
         anchors.fill: parent
-        backgroundColor: "#ffffff"
+        backgroundColor: webRoot.isDarkTheme ? Kirigami.Theme.backgroundColor : "#ffffff"
+        settings.forceDarkMode: webRoot.isDarkTheme
         settings.javascriptEnabled: false
         settings.localContentCanAccessRemoteUrls: true
         settings.localContentCanAccessFileUrls: true
