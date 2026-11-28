@@ -7,11 +7,13 @@ ColumnLayout {
     id: listPane
     spacing: 0
 
+    property bool showDrawerButton: false
     property double activeFolderId: 0
     property string activeFolderRole: "inbox"
     property double selectedMessageId: 0
     property var selectedIds: []
     property bool selectionMode: selectedIds.length > 0
+    signal openDrawerRequested()
     signal messageSelected(var accountId, var messageId, string senderName, string subject, string snippet)
 
     function toggleSelection(msgId) {
@@ -71,18 +73,27 @@ ColumnLayout {
 
     Controls.ToolBar {
         Layout.fillWidth: true
-        Kirigami.SearchField {
-            id: searchField
-            anchors.fill: parent
-            anchors.margins: Kirigami.Units.smallSpacing
-            placeholderText: i18n("Search (from:, in:, is:, has:)…")
-            onTextChanged: {
-                searchDebounce.restart()
-                serverSearchDebounce.restart()
+        contentItem: RowLayout {
+            spacing: Kirigami.Units.smallSpacing
+            Controls.ToolButton {
+                visible: listPane.showDrawerButton
+                icon.name: "application-menu"
+                onClicked: listPane.openDrawerRequested()
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: i18n("Folders")
             }
-            onActiveFocusChanged: {
-                if (activeFocus) {
-                    operatorPopup.open()
+            Kirigami.SearchField {
+                id: searchField
+                Layout.fillWidth: true
+                placeholderText: i18n("Search (from:, in:, is:, has:)…")
+                onTextChanged: {
+                    searchDebounce.restart()
+                    serverSearchDebounce.restart()
+                }
+                onActiveFocusChanged: {
+                    if (activeFocus) {
+                        operatorPopup.open()
+                    }
                 }
             }
         }

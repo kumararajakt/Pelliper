@@ -7,10 +7,12 @@ import org.kde.kirigami as Kirigami
 Item {
     id: viewPane
 
+    property bool showBackButton: false
     property bool allowRemoteImages: false
     property bool preferPlainText: false
     property double pendingSaveAttId: 0
 
+    signal backRequested()
     signal replyRequested()
     signal replyAllRequested()
     signal forwardRequested()
@@ -94,24 +96,35 @@ Item {
             spacing: Kirigami.Units.smallSpacing
 
             Controls.ToolButton {
+                visible: viewPane.showBackButton
+                icon.name: "go-previous"
+                onClicked: viewPane.backRequested()
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: i18n("Back")
+            }
+            Controls.ToolButton {
                 icon.name: "mail-reply-sender"
                 text: i18n("Reply")
+                display: viewPane.showBackButton ? Controls.AbstractButton.IconOnly : Controls.AbstractButton.TextBesideIcon
                 onClicked: viewPane.replyRequested()
             }
             Controls.ToolButton {
                 icon.name: "mail-reply-all"
                 text: i18n("Reply All")
+                display: viewPane.showBackButton ? Controls.AbstractButton.IconOnly : Controls.AbstractButton.TextBesideIcon
                 onClicked: viewPane.replyAllRequested()
             }
             Controls.ToolButton {
                 icon.name: "mail-forward"
                 text: i18n("Forward")
+                display: viewPane.showBackButton ? Controls.AbstractButton.IconOnly : Controls.AbstractButton.TextBesideIcon
                 onClicked: viewPane.forwardRequested()
             }
             Kirigami.Separator { Layout.fillHeight: true }
             Controls.ToolButton {
                 icon.name: messageController.starred ? "starred-symbolic" : "non-starred-symbolic"
                 text: messageController.starred ? i18n("Starred") : i18n("Star")
+                display: viewPane.showBackButton ? Controls.AbstractButton.IconOnly : Controls.AbstractButton.TextBesideIcon
                 onClicked: {
                     const nextStar = !messageController.starred
                     messageController.toggleStar(messageController.messageId, nextStar)
@@ -121,6 +134,7 @@ Item {
             Controls.ToolButton {
                 icon.name: messageController.unread ? "mail-mark-read" : "mail-mark-unread"
                 text: messageController.unread ? i18n("Mark Read") : i18n("Mark Unread")
+                display: viewPane.showBackButton ? Controls.AbstractButton.IconOnly : Controls.AbstractButton.TextBesideIcon
                 onClicked: {
                     const markRead = messageController.unread
                     messageController.toggleRead(messageController.messageId, markRead)
@@ -130,6 +144,7 @@ Item {
             Controls.ToolButton {
                 icon.name: "folder-archive"
                 text: i18n("Archive")
+                display: viewPane.showBackButton ? Controls.AbstractButton.IconOnly : Controls.AbstractButton.TextBesideIcon
                 onClicked: {
                     const id = messageController.messageId
                     messageController.archiveMessage(id)
@@ -139,6 +154,7 @@ Item {
             Controls.ToolButton {
                 icon.name: "edit-delete"
                 text: i18n("Delete")
+                display: viewPane.showBackButton ? Controls.AbstractButton.IconOnly : Controls.AbstractButton.TextBesideIcon
                 onClicked: {
                     const id = messageController.messageId
                     messageController.deleteMessage(id)

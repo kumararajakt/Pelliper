@@ -26,12 +26,19 @@ target_sources(pelliper PRIVATE
 ecm_target_qml_sources(pelliper
     SOURCES
         qml/Main.qml
+        qml/components/AppMenuBar.qml
+        qml/components/AppShortcuts.qml
+        qml/components/FolderDrawer.qml
         qml/components/FolderSidebar.qml
         qml/components/MessageListPane.qml
         qml/components/MessageViewPane.qml
+        qml/dialogs/AboutDialog.qml
         qml/dialogs/AccountSetupDialog.qml
         qml/dialogs/ComposerDialog.qml
         qml/dialogs/SettingsDialog.qml
+        qml/pages/LoadingPage.qml
+        qml/pages/MailPage.qml
+        qml/pages/WelcomePage.qml
 )
 
 target_link_libraries(pelliper PRIVATE

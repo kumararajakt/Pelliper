@@ -8,8 +8,8 @@ Kirigami.ApplicationWindow {
     title: i18n("Pelliper")
     width: 1200
     height: 760
-    minimumWidth: 720
-    minimumHeight: 480
+    minimumWidth: 320
+    minimumHeight: 420
 
     function openComposer() {
         composerDialog.openCompose(messageController.accountId)
@@ -25,75 +25,14 @@ Kirigami.ApplicationWindow {
         root.hide()
     }
 
-    menuBar: Controls.MenuBar {
-        Controls.Menu {
-            title: i18n("&File")
-            Controls.MenuItem {
-                text: i18n("&New Message…")
-                icon.name: "mail-message-new"
-                visible: accountController.accountCount > 0
-                enabled: accountController.accountCount > 0
-                onTriggered: composerDialog.openCompose(messageController.accountId)
-            }
-            Controls.MenuItem {
-                text: i18n("&Add Account…")
-                icon.name: "list-add-user"
-                onTriggered: {
-                    accountSetupDialog.resetWizard()
-                    accountSetupDialog.open()
-                }
-            }
-            Controls.MenuItem {
-                text: i18n("&Settings…")
-                icon.name: "configure"
-                onTriggered: settingsDialog.open()
-            }
-            Controls.MenuSeparator {}
-            Controls.MenuItem {
-                text: i18n("&Quit")
-                icon.name: "application-exit"
-                onTriggered: Qt.quit()
-            }
+    menuBar: AppMenuBar {
+        onNewMessageRequested: composerDialog.openCompose(messageController.accountId)
+        onAddAccountRequested: {
+            accountSetupDialog.resetWizard()
+            accountSetupDialog.open()
         }
-
-        Controls.Menu {
-            title: i18n("&View")
-            Controls.Menu {
-                title: i18n("&Folder Modes")
-                Controls.ActionGroup {
-                    id: folderModeGroup
-                }
-                Controls.MenuItem {
-                    text: i18n("&Unified")
-                    checkable: true
-                    checked: appSettings.folderMode === "unified"
-                    Controls.ActionGroup.group: folderModeGroup
-                    onTriggered: {
-                        appSettings.folderMode = "unified"
-                        folderModel.folderMode = "unified"
-                    }
-                }
-                Controls.MenuItem {
-                    text: i18n("&All Folders")
-                    checkable: true
-                    checked: appSettings.folderMode === "all"
-                    Controls.ActionGroup.group: folderModeGroup
-                    onTriggered: {
-                        appSettings.folderMode = "all"
-                        folderModel.folderMode = "all"
-                    }
-                }
-            }
-        }
-
-        Controls.Menu {
-            title: i18n("&Help")
-            Controls.MenuItem {
-                text: i18n("&About Pelliper")
-                icon.name: "help-about"
-                onTriggered: aboutDialog.open()
-            }
-        }
+        onSettingsRequested: settingsDialog.open()
+        onAboutRequested: aboutDialog.open()
     }
 
     AccountSetupDialog {
@@ -164,20 +103,10 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    Shortcut {
-        sequences: [StandardKey.New]
-        enabled: accountController.accountCount > 0
-        onActivated: composerDialog.openCompose(messageController.accountId)
-    }
-    Shortcut {
-        sequence: "c"
-        enabled: !root.isTextInputFocused() && accountController.accountCount > 0
-        onActivated: composerDialog.openCompose(messageController.accountId)
-    }
-    Shortcut {
-        sequence: "r"
-        enabled: !root.isTextInputFocused() && messageController.messageId > 0
-        onActivated: composerDialog.openReply(
+    AppShortcuts {
+        textInputFocused: root.isTextInputFocused()
+        onComposeRequested: composerDialog.openCompose(messageController.accountId)
+        onReplyRequested: composerDialog.openReply(
             messageController.accountId,
             messageController.senderAddress,
             messageController.senderName,
@@ -185,11 +114,7 @@ Kirigami.ApplicationWindow {
             messageController.dateText,
             messageController.textPlain
         )
-    }
-    Shortcut {
-        sequence: "a"
-        enabled: !root.isTextInputFocused() && messageController.messageId > 0
-        onActivated: composerDialog.openReplyAll(
+        onReplyAllRequested: composerDialog.openReplyAll(
             messageController.accountId,
             messageController.senderAddress,
             messageController.ccText,
@@ -198,11 +123,7 @@ Kirigami.ApplicationWindow {
             messageController.dateText,
             messageController.textPlain
         )
-    }
-    Shortcut {
-        sequence: "f"
-        enabled: !root.isTextInputFocused() && messageController.messageId > 0
-        onActivated: composerDialog.openForward(
+        onForwardRequested: composerDialog.openForward(
             messageController.accountId,
             messageController.senderName,
             messageController.toText,
@@ -211,85 +132,46 @@ Kirigami.ApplicationWindow {
             messageController.textPlain,
             messageController.attachments
         )
-    }
-    Shortcut {
-        sequence: "s"
-        enabled: !root.isTextInputFocused() && messageController.messageId > 0
-        onActivated: {
-            const nextStar = !messageController.starred
-            messageController.toggleStar(messageController.messageId, nextStar)
-            threadListModel.updateFlagsOptimistic(messageController.messageId, messageController.unread, nextStar)
-        }
-    }
-    Shortcut {
-        sequence: "u"
-        enabled: !root.isTextInputFocused() && messageController.messageId > 0
-        onActivated: {
-            const markRead = messageController.unread
-            messageController.toggleRead(messageController.messageId, markRead)
-            threadListModel.updateFlagsOptimistic(messageController.messageId, !markRead, messageController.starred)
-        }
-    }
-    Shortcut {
-        sequence: "e"
-        enabled: !root.isTextInputFocused() && messageController.messageId > 0
-        onActivated: {
-            const id = messageController.messageId
-            messageController.archiveMessage(id)
-            threadListModel.removeMessageOptimistic(id)
-        }
-    }
-    Shortcut {
-        sequences: ["Delete", "#"]
-        enabled: !root.isTextInputFocused() && messageController.messageId > 0
-        onActivated: {
-            const id = messageController.messageId
-            messageController.deleteMessage(id)
-            threadListModel.removeMessageOptimistic(id)
-        }
-    }
-    Shortcut {
-        sequence: "/"
-        enabled: !root.isTextInputFocused()
-        onActivated: {
+        onFocusSearchRequested: {
             if (root.pageStack.currentItem && root.pageStack.currentItem.focusSearch) {
                 root.pageStack.currentItem.focusSearch()
             }
         }
-    }
-
-    Shortcut {
-        sequences: [StandardKey.Preferences]
-        onActivated: settingsDialog.open()
-    }
-    Shortcut {
-        sequences: [StandardKey.Quit]
-        onActivated: Qt.quit()
+        onSettingsRequested: settingsDialog.open()
     }
 
     SettingsDialog {
         id: settingsDialog
     }
 
-    Kirigami.Dialog {
+    AboutDialog {
         id: aboutDialog
-        title: i18n("About Pelliper")
-        standardButtons: Kirigami.Dialog.Close
-        padding: Kirigami.Units.largeSpacing
+    }
 
-        ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing
-            Kirigami.Heading {
-                text: i18n("Pelliper 0.1.0")
-                level: 2
+    property double selectedFolderId: 0
+    property string selectedFolderRole: "inbox"
+    property bool mobileShowingMessage: false
+
+    Connections {
+        target: messageController
+        function onMessageRemoved(id) {
+            if (!root.wideScreen) {
+                root.mobileShowingMessage = false
             }
-            Controls.Label {
-                text: i18n("Qt/Kirigami email client")
-                wrapMode: Text.WordWrap
-            }
-            Controls.Label {
-                text: i18n("Daemon status: %1", daemonClient.statusText)
-                opacity: 0.75
+        }
+    }
+
+    globalDrawer: currentViewMode === "main" ? folderDrawer : null
+
+    FolderDrawer {
+        id: folderDrawer
+        wideScreen: root.wideScreen
+        onFolderSelected: (folderId, folderName, folderRole) => {
+            root.selectedFolderId = folderId
+            root.selectedFolderRole = folderRole
+            threadListModel.search("", folderId, false, folderRole)
+            if (!root.wideScreen) {
+                root.mobileShowingMessage = false
             }
         }
     }
@@ -299,6 +181,9 @@ Kirigami.ApplicationWindow {
         : (accountController.accountCount === 0 ? "welcome" : "main")
 
     onCurrentViewModeChanged: {
+        if (pageStack.depth === 0) {
+            return
+        }
         if (currentViewMode === "loading") {
             pageStack.replace(loadingAccountsPage)
         } else if (currentViewMode === "welcome") {
@@ -310,105 +195,59 @@ Kirigami.ApplicationWindow {
 
     Component {
         id: loadingAccountsPage
-        Kirigami.Page {
-            Controls.BusyIndicator {
-                anchors.centerIn: parent
-                running: true
-            }
-        }
+        LoadingPage {}
     }
 
     Component {
         id: welcomeAddAccountPage
-        Kirigami.Page {
-            Kirigami.PlaceholderMessage {
-                anchors.centerIn: parent
-                width: parent.width - Kirigami.Units.largeSpacing * 4
-                text: i18n("Welcome to Pelliper")
-                icon.name: "mail-client"
-                helpfulAction: Kirigami.Action {
-                    text: i18n("Add Account")
-                    icon.name: "list-add-user"
-                    onTriggered: {
-                        accountSetupDialog.resetWizard()
-                        accountSetupDialog.open()
-                    }
-                }
+        WelcomePage {
+            onAddAccountRequested: {
+                accountSetupDialog.resetWizard()
+                accountSetupDialog.open()
             }
         }
     }
 
     Component {
         id: threePanePage
-        Kirigami.Page {
-            id: mainPage
-            title: i18n("Inbox")
-            globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
-            padding: 0
-
-            function focusSearch() {
-                messageListPane.focusSearch()
-            }
-
-            Controls.SplitView {
-                anchors.fill: parent
-                orientation: Qt.Horizontal
-
-                FolderSidebar {
-                    id: folderSidebar
-                    Controls.SplitView.preferredWidth: 230
-                    Controls.SplitView.minimumWidth: 160
-                    Controls.SplitView.maximumWidth: 420
-                    onFolderSelected: (folderId, folderName, folderRole) => {
-                        mainPage.title = folderName
-                        messageListPane.activeFolderId = folderId
-                        messageListPane.activeFolderRole = folderRole
-                        threadListModel.search("", folderId, false, folderRole)
-                    }
-                }
-
-                MessageListPane {
-                    id: messageListPane
-                    Controls.SplitView.preferredWidth: 360
-                    Controls.SplitView.minimumWidth: 240
-                    onMessageSelected: (accountId, messageId, senderName, subject, snippet) => {
-                        messageViewPane.allowRemoteImages = false
-                        messageController.openMessage(accountId, messageId)
-                    }
-                }
-
-                MessageViewPane {
-                    id: messageViewPane
-                    Controls.SplitView.fillWidth: true
-                    Controls.SplitView.minimumWidth: 320
-                    onReplyRequested: composerDialog.openReply(
-                        messageController.accountId,
-                        messageController.senderAddress,
-                        messageController.senderName,
-                        messageController.subject,
-                        messageController.dateText,
-                        messageController.textPlain
-                    )
-                    onReplyAllRequested: composerDialog.openReplyAll(
-                        messageController.accountId,
-                        messageController.senderAddress,
-                        messageController.ccText,
-                        messageController.senderName,
-                        messageController.subject,
-                        messageController.dateText,
-                        messageController.textPlain
-                    )
-                    onForwardRequested: composerDialog.openForward(
-                        messageController.accountId,
-                        messageController.senderName,
-                        messageController.toText,
-                        messageController.subject,
-                        messageController.dateText,
-                        messageController.textPlain,
-                        messageController.attachments
-                    )
+        MailPage {
+            wideScreen: root.wideScreen
+            selectedFolderId: root.selectedFolderId
+            selectedFolderRole: root.selectedFolderRole
+            mobileShowingMessage: root.mobileShowingMessage
+            onOpenDrawerRequested: folderDrawer.open()
+            onMessageListRequested: root.mobileShowingMessage = false
+            onMessageOpened: {
+                if (!root.wideScreen) {
+                    root.mobileShowingMessage = true
                 }
             }
+            onReplyRequested: composerDialog.openReply(
+                messageController.accountId,
+                messageController.senderAddress,
+                messageController.senderName,
+                messageController.subject,
+                messageController.dateText,
+                messageController.textPlain
+            )
+            onReplyAllRequested: composerDialog.openReplyAll(
+                messageController.accountId,
+                messageController.senderAddress,
+                messageController.ccText,
+                messageController.senderName,
+                messageController.subject,
+                messageController.dateText,
+                messageController.textPlain
+            )
+            onForwardRequested: composerDialog.openForward(
+                messageController.accountId,
+                messageController.senderName,
+                messageController.toText,
+                messageController.subject,
+                messageController.dateText,
+                messageController.textPlain,
+                messageController.attachments
+            )
         }
     }
 
