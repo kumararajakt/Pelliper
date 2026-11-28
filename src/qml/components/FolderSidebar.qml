@@ -63,16 +63,21 @@ Rectangle {
             Layout.fillHeight: true
             clip: true
             model: folderModel
+            Controls.ScrollBar.vertical: Controls.ScrollBar {
+                id: folderScrollBar
+                policy: Controls.ScrollBar.AsNeeded
+            }
 
             delegate: Controls.ItemDelegate {
                 width: folderList.width
+                rightPadding: folderScrollBar.visible ? folderScrollBar.width + Kirigami.Units.smallSpacing : Kirigami.Units.smallSpacing
                 highlighted: !model.isHeader && ((model.folderId > 0 && model.folderId === sidebar.selectedFolderId) || (model.isUnified && model.folderRole === sidebar.selectedFolderRole && sidebar.selectedFolderId === 0))
 
                 contentItem: RowLayout {
                     spacing: Kirigami.Units.smallSpacing
                     Item {
-                        visible: !model.isHeader && model.depth > 0
-                        Layout.preferredWidth: model.depth * Kirigami.Units.largeSpacing
+                        visible: !model.isHeader && (model.depth > 0 || !model.isUnified)
+                        Layout.preferredWidth: (model.depth + (model.isUnified ? 0 : 1)) * Kirigami.Units.largeSpacing
                     }
                     Controls.ToolButton {
                         visible: model.hasChildren
@@ -172,19 +177,6 @@ Rectangle {
                     acceptedButtons: Qt.RightButton
                     onTapped: if (!model.isHeader && model.folderId > 0) folderContextMenu.popup()
                 }
-            }
-        }
-
-        Kirigami.Separator { Layout.fillWidth: true }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.smallSpacing
-            Controls.Label {
-                Layout.fillWidth: true
-                text: daemonClient.statusText
-                font.pointSize: Kirigami.Theme.smallFont.pointSize
-                opacity: 0.7
             }
         }
     }

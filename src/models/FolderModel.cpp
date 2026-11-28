@@ -297,6 +297,20 @@ void FolderModel::rebuildProjection()
             }
         }
     } else {
+        auto effectiveGmailPath = [](const QString &fp) -> QString {
+            if (fp.startsWith(QStringLiteral("[Gmail]/"), Qt::CaseInsensitive)) {
+                return fp.mid(8);
+            }
+            if (fp.startsWith(QStringLiteral("[Google Mail]/"), Qt::CaseInsensitive)) {
+                return fp.mid(14);
+            }
+            return fp;
+        };
+        auto isGmailContainer = [](const QString &fp) -> bool {
+            return fp.compare(QStringLiteral("[Gmail]"), Qt::CaseInsensitive) == 0
+                || fp.compare(QStringLiteral("[Google Mail]"), Qt::CaseInsensitive) == 0;
+        };
+
         QMap<qint64, QString> accountEmails;
         QMap<qint64, QVector<FolderItem>> byAccount;
         for (const auto &v : m_rawFolders) {
@@ -305,8 +319,12 @@ void FolderModel::rebuildProjection()
             accountEmails.insert(aid, f.value(QStringLiteral("account_email")).toString());
             const QString role = f.value(QStringLiteral("role")).toString();
             const QString fp = f.value(QStringLiteral("full_path")).toString();
+            if (isGmailContainer(fp)) {
+                continue;
+            }
             const QString delim = f.value(QStringLiteral("delimiter")).toString(QStringLiteral("/"));
-            const int depth = qMax(0, static_cast<int>(fp.split(delim, Qt::SkipEmptyParts).size()) - 1);
+            const QString displayPath = effectiveGmailPath(fp);
+            const int depth = qMax(0, static_cast<int>(displayPath.split(delim, Qt::SkipEmptyParts).size()) - 1);
             byAccount[aid].append(FolderItem{
                 f.value(QStringLiteral("id")).toInteger(),
                 aid,
@@ -324,10 +342,10 @@ void FolderModel::rebuildProjection()
             });
         }
         for (auto it = byAccount.begin(); it != byAccount.end(); ++it) {
-            std::sort(it.value().begin(), it.value().end(), [](const FolderItem &a, const FolderItem &b) {
+            std::sort(it.value().begin(), it.value().end(), [&effectiveGmailPath](const FolderItem &a, const FolderItem &b) {
                 if (a.role == QStringLiteral("inbox") && b.role != QStringLiteral("inbox")) return true;
                 if (b.role == QStringLiteral("inbox") && a.role != QStringLiteral("inbox")) return false;
-                return a.fullPath.compare(b.fullPath, Qt::CaseInsensitive) < 0;
+                return effectiveGmailPath(a.fullPath).compare(effectiveGmailPath(b.fullPath), Qt::CaseInsensitive) < 0;
             });
             const QString accKey = QStringLiteral("acc:%1").arg(it.key());
             const bool accExpanded = !m_collapsedKeys.contains(accKey);
