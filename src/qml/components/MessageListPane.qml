@@ -267,6 +267,7 @@ ColumnLayout {
                             text: model.senderName
                             font.bold: model.unread
                             opacity: model.unread ? 1.0 : 0.8
+                            maximumLineCount: 1
                             elide: Text.ElideRight
                         }
                         Controls.Label {
@@ -286,6 +287,7 @@ ColumnLayout {
                             text: model.subject.length > 0 ? model.subject : i18n("(No Subject)")
                             font.bold: model.unread
                             opacity: model.unread ? 1.0 : 0.8
+                            maximumLineCount: 1
                             elide: Text.ElideRight
                         }
                         Rectangle {
@@ -312,8 +314,9 @@ ColumnLayout {
                     Controls.Label {
                         visible: appSettings.showBodyPreview
                         Layout.fillWidth: true
-                        text: model.snippet
+                        text: model.snippet.replace(/[\r\n]+/g, " ").trim()
                         opacity: 0.65
+                        maximumLineCount: 1
                         elide: Text.ElideRight
                     }
 
