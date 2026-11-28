@@ -6,10 +6,34 @@ import org.kde.kirigami as Kirigami
 Kirigami.ApplicationWindow {
     id: root
     title: i18n("Pelliper")
-    width: 1200
-    height: 760
+    width: appSettings.windowWidth
+    height: appSettings.windowHeight
+    visibility: appSettings.windowMaximized ? Window.Maximized : Window.Windowed
     minimumWidth: 320
     minimumHeight: 420
+
+    function saveWindowState() {
+        if (!visible) {
+            return
+        }
+        const isMax = (visibility === Window.Maximized)
+        appSettings.windowMaximized = isMax
+        if (!isMax && visibility !== Window.FullScreen && width >= minimumWidth && height >= minimumHeight) {
+            appSettings.windowWidth = width
+            appSettings.windowHeight = height
+        }
+    }
+
+    Timer {
+        id: windowSaveTimer
+        interval: 250
+        onTriggered: root.saveWindowState()
+    }
+
+    onWidthChanged: windowSaveTimer.restart()
+    onHeightChanged: windowSaveTimer.restart()
+    onVisibilityChanged: windowSaveTimer.restart()
+    Component.onDestruction: saveWindowState()
 
     function openComposer() {
         composerDialog.openCompose(messageController.accountId)
@@ -21,6 +45,7 @@ Kirigami.ApplicationWindow {
     }
 
     onClosing: (close) => {
+        saveWindowState()
         close.accepted = false
         root.hide()
     }
