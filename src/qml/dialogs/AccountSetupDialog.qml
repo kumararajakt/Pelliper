@@ -5,10 +5,27 @@ import org.kde.kirigami as Kirigami
 
 Kirigami.Dialog {
     id: wizard
-    title: i18n("Add Email Account")
+    title: i18n("Add Account")
     width: 480
     padding: Kirigami.Units.largeSpacing
     standardButtons: Kirigami.Dialog.NoButton
+
+    header: ColumnLayout {
+        spacing: 0
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: titleHeading.implicitHeight + Kirigami.Units.largeSpacing * 2
+            Kirigami.Heading {
+                id: titleHeading
+                anchors.centerIn: parent
+                text: wizard.step === 1 ? i18n("Add Account") : i18n("Add Email Account")
+                level: 2
+            }
+        }
+        Kirigami.Separator {
+            Layout.fillWidth: true
+        }
+    }
 
     property int step: 1 // 1=Identity, 2=ManualServer, 3=Auth, 4=Verifying
     property bool autoconfigFound: false
@@ -16,10 +33,13 @@ Kirigami.Dialog {
     property string oauthProvider: ""
     property string oauthUrl: ""
 
+    function isValidEmail(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())
+    }
+
     function resetWizard() {
         step = 1
         autoconfigFound = false
-        nameField.text = ""
         emailField.text = ""
         passwordField.text = ""
         imapHostField.text = ""
@@ -64,7 +84,7 @@ Kirigami.Dialog {
             wizard.step = 4
             accountController.testAndAddAccount({
                 "email": emailField.text.trim(),
-                "display_name": nameField.text.trim(),
+                "display_name": emailField.text.trim().split("@")[0],
                 "imap_host": imapHostField.text.trim(),
                 "imap_port": parseInt(imapPortField.text) || 993,
                 "imap_tls": "tls",
@@ -99,20 +119,28 @@ Kirigami.Dialog {
             visible: false
         }
 
-        // Step 1: Display Name & Email
-        Kirigami.FormLayout {
+        // Step 1: Email Address
+        ColumnLayout {
             visible: wizard.step === 1 && !accountController.busy
             Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            Controls.Label {
+                Layout.fillWidth: true
+                text: i18n("Enter your email address")
+            }
 
             Controls.TextField {
-                id: nameField
-                Kirigami.FormData.label: i18n("Display Name:")
-                placeholderText: i18n("Alex Rivera")
-            }
-            Controls.TextField {
                 id: emailField
-                Kirigami.FormData.label: i18n("Email Address:")
-                placeholderText: i18n("alex@example.com")
+                Layout.fillWidth: true
+                placeholderText: "user@example.com"
+                inputMethodHints: Qt.ImhEmailCharactersOnly
+                onAccepted: {
+                    if (wizard.isValidEmail(text) && !accountController.busy) {
+                        errorBanner.visible = false
+                        accountController.lookupAutoconfig(text.trim())
+                    }
+                }
             }
         }
 
@@ -223,6 +251,10 @@ Kirigami.Dialog {
             }
         }
 
+        Kirigami.Separator {
+            Layout.fillWidth: true
+        }
+
         // Wizard Footer Buttons
         RowLayout {
             Layout.fillWidth: true
@@ -242,12 +274,13 @@ Kirigami.Dialog {
 
             Controls.Button {
                 highlighted: true
-                enabled: !accountController.busy && (wizard.step !== 1 || (nameField.text.trim().length > 0 && emailField.text.indexOf("@") > 0))
-                text: wizard.step === 3 ? i18n("Connect") : i18n("Continue")
+                visible: !(wizard.step === 3 && wizard.authType === "oauth2")
+                enabled: !accountController.busy && (wizard.step !== 1 || wizard.isValidEmail(emailField.text))
+                text: wizard.step === 3 ? i18n("Connect") : (wizard.step === 1 ? i18n("OK") : i18n("Continue"))
                 onClicked: {
                     errorBanner.visible = false
                     if (wizard.step === 1) {
-                        accountController.lookupAutoconfig(emailField.text)
+                        accountController.lookupAutoconfig(emailField.text.trim())
                     } else if (wizard.step === 2) {
                         wizard.step = 3
                         if (wizard.authType === "oauth2") {
@@ -257,7 +290,7 @@ Kirigami.Dialog {
                         wizard.step = 4
                         accountController.testAndAddAccount({
                             "email": emailField.text.trim(),
-                            "display_name": nameField.text.trim(),
+                            "display_name": emailField.text.trim().split("@")[0],
                             "imap_host": imapHostField.text.trim(),
                             "imap_port": parseInt(imapPortField.text) || 993,
                             "imap_tls": "tls",
