@@ -12,6 +12,7 @@
 
 #include "app/AccountController.h"
 #include "app/AppSettings.h"
+#include "app/AvatarImageProvider.h"
 #include "app/MessageController.h"
 #include "app/NotificationService.h"
 #include "ipc/DaemonClient.h"
@@ -62,6 +63,7 @@ int main(int argc, char *argv[])
     daemonClient.connectToDaemon();
 
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
     engine.rootContext()->setContextObject(new KLocalizedQmlContext(&engine));
     engine.rootContext()->setContextProperty(QStringLiteral("appSettings"), &appSettings);
     engine.rootContext()->setContextProperty(QStringLiteral("daemonClient"), &daemonClient);

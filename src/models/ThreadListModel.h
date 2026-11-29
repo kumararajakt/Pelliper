@@ -13,6 +13,7 @@ struct ThreadItem {
     qint64 accountId = 0;
     qint64 folderId = 0;
     QString senderName;
+    QString senderEmail;
     QString subject;
     QString snippet;
     QString timestampText;
@@ -35,6 +36,7 @@ public:
         AccountIdRole,
         FolderIdRole,
         SenderNameRole,
+        SenderEmailRole,
         SubjectRole,
         SnippetRole,
         TimestampTextRole,
@@ -74,6 +76,7 @@ private Q_SLOTS:
 private:
     static QString formatTimestamp(qint64 epochSecs);
     static QString extractSender(const QString &fromJson);
+    static QString extractEmail(const QString &fromJson);
 
     DaemonClient *m_client = nullptr;
     QVector<ThreadItem> m_items;

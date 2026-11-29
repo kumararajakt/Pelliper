@@ -29,6 +29,7 @@ QVariant ThreadListModel::data(const QModelIndex &index, int role) const
     case AccountIdRole: return it.accountId;
     case FolderIdRole: return it.folderId;
     case SenderNameRole: return it.senderName;
+    case SenderEmailRole: return it.senderEmail;
     case SubjectRole: return it.subject;
     case SnippetRole: return it.snippet;
     case TimestampTextRole: return it.timestampText;
@@ -48,6 +49,7 @@ QHash<int, QByteArray> ThreadListModel::roleNames() const
         { AccountIdRole, "accountId" },
         { FolderIdRole, "folderId" },
         { SenderNameRole, "senderName" },
+        { SenderEmailRole, "senderEmail" },
         { SubjectRole, "subject" },
         { SnippetRole, "snippet" },
         { TimestampTextRole, "timestampText" },
@@ -158,6 +160,7 @@ void ThreadListModel::onResponse(int id, const QJsonObject &result, const QJsonO
             m.value(QStringLiteral("account_id")).toInteger(),
             m.value(QStringLiteral("folder_id")).toInteger(),
             extractSender(m.value(QStringLiteral("from_json")).toString()),
+            extractEmail(m.value(QStringLiteral("from_json")).toString()),
             m.value(QStringLiteral("subject")).toString(),
             m.value(QStringLiteral("snippet")).toString(),
             formatTimestamp(m.value(QStringLiteral("date_ts")).toInteger()),
@@ -202,6 +205,7 @@ void ThreadListModel::onNotification(const QString &method, const QJsonObject &p
                     m.value(QStringLiteral("account_id")).toInteger(),
                     m.value(QStringLiteral("folder_id")).toInteger(),
                     extractSender(m.value(QStringLiteral("from_json")).toString()),
+                    extractEmail(m.value(QStringLiteral("from_json")).toString()),
                     m.value(QStringLiteral("subject")).toString(),
                     m.value(QStringLiteral("snippet")).toString(),
                     formatTimestamp(m.value(QStringLiteral("date_ts")).toInteger()),
@@ -256,4 +260,13 @@ QString ThreadListModel::extractSender(const QString &fromJson)
         return first.value(QStringLiteral("address")).toString();
     }
     return fromJson.isEmpty() ? QStringLiteral("Unknown") : fromJson;
+}
+
+QString ThreadListModel::extractEmail(const QString &fromJson)
+{
+    const QJsonDocument doc = QJsonDocument::fromJson(fromJson.toUtf8());
+    if (doc.isArray() && !doc.array().isEmpty()) {
+        return doc.array().first().toObject().value(QStringLiteral("address")).toString().trimmed();
+    }
+    return {};
 }

@@ -32,6 +32,27 @@ ColumnLayout {
         searchField.forceActiveFocus()
     }
 
+    function avatarInitials(name) {
+        const cleaned = (name || "?").replace(/["<>]/g, "").trim()
+        if (cleaned.length === 0) return "?"
+        const parts = cleaned.split(/\s+/).filter(p => p.length > 0)
+        if (parts.length >= 2) {
+            return (parts[0][0] + parts[1][0]).toUpperCase()
+        }
+        return cleaned[0].toUpperCase()
+    }
+
+    function avatarColor(name) {
+        const s = name || ""
+        let hash = 0
+        for (let i = 0; i < s.length; ++i) {
+            hash = ((hash << 5) - hash) + s.charCodeAt(i)
+            hash |= 0
+        }
+        const hue = (Math.abs(hash) % 360) / 360.0
+        return Qt.hsla(hue, 0.55, 0.42, 1.0)
+    }
+
     readonly property var searchOperators: [
         { op: "from:", hint: i18n("an email address") },
         { op: "to:", hint: i18n("an email address") },
@@ -241,88 +262,137 @@ ColumnLayout {
                 }
             }
 
+            Controls.ScrollBar.vertical: Controls.ScrollBar {
+                id: messageScrollBar
+                policy: Controls.ScrollBar.AsNeeded
+            }
+
             delegate: Controls.ItemDelegate {
                 width: messageList.width
+                rightPadding: messageScrollBar.visible ? messageScrollBar.width + Kirigami.Units.smallSpacing : Kirigami.Units.smallSpacing
                 highlighted: listPane.selectedIds.indexOf(model.messageId) >= 0 || model.messageId === listPane.selectedMessageId
 
                 contentItem: ColumnLayout {
-                    spacing: 2
+                    spacing: Kirigami.Units.smallSpacing
 
-                    // Line 1: Unread dot + Sender (bold if unread) + Right-aligned Timestamp
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
-                        Rectangle {
-                            visible: model.unread
-                            width: 8
-                            height: 8
-                            radius: 4
+                        spacing: Kirigami.Units.mediumSpacing
+
+                        Item {
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 36
                             Layout.alignment: Qt.AlignVCenter
-                            color: highlighted
-                                ? Kirigami.Theme.highlightedTextColor
-                                : Kirigami.Theme.highlightColor
-                        }
-                        Controls.Label {
-                            Layout.fillWidth: true
-                            text: model.senderName
-                            font.bold: model.unread
-                            opacity: model.unread ? 1.0 : 0.8
-                            maximumLineCount: 1
-                            elide: Text.ElideRight
-                        }
-                        Controls.Label {
-                            text: model.timestampText
-                            font.bold: model.unread
-                            opacity: model.unread ? 0.9 : 0.6
-                            font.pointSize: Kirigami.Theme.smallFont.pointSize
-                        }
-                    }
 
-                    // Line 2: Subject + optional thread count badge
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
-                        Controls.Label {
-                            Layout.fillWidth: true
-                            text: model.subject.length > 0 ? model.subject : i18n("(No Subject)")
-                            font.bold: model.unread
-                            opacity: model.unread ? 1.0 : 0.8
-                            maximumLineCount: 1
-                            elide: Text.ElideRight
-                        }
-                        Rectangle {
-                            visible: model.threadCount > 1
-                            radius: height / 2
-                            implicitHeight: threadCountLabel.implicitHeight + 2
-                            implicitWidth: Math.max(implicitHeight, threadCountLabel.implicitWidth + 10)
-                            color: highlighted
-                                ? Qt.rgba(1, 1, 1, 0.22)
-                                : Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.14)
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 18
+                                visible: avatarImage.status !== Image.Ready
+                                color: listPane.avatarColor(model.senderName)
 
+                                Controls.Label {
+                                    anchors.centerIn: parent
+                                    text: listPane.avatarInitials(model.senderName)
+                                    color: "#ffffff"
+                                    font.bold: true
+                                    font.pointSize: Kirigami.Theme.smallFont.pointSize + 1
+                                }
+                            }
+
+                            Image {
+                                id: avatarImage
+                                anchors.fill: parent
+                                asynchronous: true
+                                cache: true
+                                sourceSize.width: 72
+                                sourceSize.height: 72
+                                visible: status === Image.Ready
+                                source: model.senderEmail && model.senderEmail.length > 0
+                                    ? ("image://avatar/" + encodeURIComponent(model.senderEmail))
+                                    : ""
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+
+                            // Line 1: Unread dot + Sender (bold if unread) + Right-aligned Timestamp
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Kirigami.Units.smallSpacing
+                                Rectangle {
+                                    visible: model.unread
+                                    width: 8
+                                    height: 8
+                                    radius: 4
+                                    Layout.alignment: Qt.AlignVCenter
+                                    color: highlighted
+                                        ? Kirigami.Theme.highlightedTextColor
+                                        : Kirigami.Theme.highlightColor
+                                }
+                                Controls.Label {
+                                    Layout.fillWidth: true
+                                    text: model.senderName
+                                    font.bold: model.unread
+                                    opacity: model.unread ? 1.0 : 0.8
+                                    maximumLineCount: 1
+                                    elide: Text.ElideRight
+                                }
+                                Controls.Label {
+                                    text: model.timestampText
+                                    font.bold: model.unread
+                                    opacity: model.unread ? 0.9 : 0.6
+                                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                }
+                            }
+
+                            // Line 2: Subject + optional thread count badge
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Kirigami.Units.smallSpacing
+                                Controls.Label {
+                                    Layout.fillWidth: true
+                                    text: model.subject.length > 0 ? model.subject : i18n("(No Subject)")
+                                    font.bold: model.unread
+                                    opacity: model.unread ? 1.0 : 0.8
+                                    maximumLineCount: 1
+                                    elide: Text.ElideRight
+                                }
+                                Rectangle {
+                                    visible: model.threadCount > 1
+                                    radius: height / 2
+                                    implicitHeight: threadCountLabel.implicitHeight + 2
+                                    implicitWidth: Math.max(implicitHeight, threadCountLabel.implicitWidth + 10)
+                                    color: highlighted
+                                        ? Qt.rgba(1, 1, 1, 0.22)
+                                        : Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.14)
+
+                                    Controls.Label {
+                                        id: threadCountLabel
+                                        anchors.centerIn: parent
+                                        text: model.threadCount
+                                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                        font.bold: true
+                                        opacity: 0.85
+                                    }
+                                }
+                            }
+
+                            // Line 3: Body Preview Snippet (toggleable in Settings, fills live once cached)
                             Controls.Label {
-                                id: threadCountLabel
-                                anchors.centerIn: parent
-                                text: model.threadCount
-                                font.pointSize: Kirigami.Theme.smallFont.pointSize
-                                font.bold: true
-                                opacity: 0.85
+                                visible: appSettings.showBodyPreview
+                                Layout.fillWidth: true
+                                text: model.snippet.replace(/[\r\n]+/g, " ").trim()
+                                opacity: 0.65
+                                maximumLineCount: 1
+                                elide: Text.ElideRight
                             }
                         }
                     }
 
-                    // Line 3: Body Preview Snippet (toggleable in Settings, fills live once cached)
-                    Controls.Label {
-                        visible: appSettings.showBodyPreview
-                        Layout.fillWidth: true
-                        text: model.snippet.replace(/[\r\n]+/g, " ").trim()
-                        opacity: 0.65
-                        maximumLineCount: 1
-                        elide: Text.ElideRight
-                    }
-
                     Kirigami.Separator {
                         Layout.fillWidth: true
-                        Layout.topMargin: Kirigami.Units.smallSpacing
                     }
                 }
 

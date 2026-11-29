@@ -9,6 +9,8 @@ target_sources(pelliper PRIVATE
     main.cpp
     app/AppSettings.h
     app/AppSettings.cpp
+    app/AvatarImageProvider.h
+    app/AvatarImageProvider.cpp
     app/AccountController.h
     app/AccountController.cpp
     app/MessageController.h

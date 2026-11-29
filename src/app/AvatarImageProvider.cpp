@@ -1,0 +1,135 @@
+#include "AvatarImageProvider.h"
+
+#include <QCryptographicHash>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QPainter>
+#include <QPainterPath>
+#include <QUrl>
+
+class AvatarImageResponse : public QQuickImageResponse
+{
+public:
+    AvatarImageResponse(AvatarImageProvider *provider, const QString &email, const QSize &requestedSize)
+        : m_provider(provider)
+        , m_email(QUrl::fromPercentEncoding(email.toUtf8()).trimmed().toLower())
+        , m_targetSize(requestedSize.isValid() && requestedSize.width() > 0 ? requestedSize : QSize(72, 72))
+    {
+        if (m_email.isEmpty()) {
+            QMetaObject::invokeMethod(this, &AvatarImageResponse::finishEmpty, Qt::QueuedConnection);
+            return;
+        }
+
+        {
+            QMutexLocker lock(&m_provider->m_mutex);
+            if (m_provider->m_misses.contains(m_email)) {
+                QMetaObject::invokeMethod(this, &AvatarImageResponse::finishEmpty, Qt::QueuedConnection);
+                return;
+            }
+            if (m_provider->m_cache.contains(m_email)) {
+                m_image = m_provider->m_cache.value(m_email);
+                QMetaObject::invokeMethod(this, &AvatarImageResponse::finished, Qt::QueuedConnection);
+                return;
+            }
+        }
+
+        const QByteArray hash = QCryptographicHash::hash(m_email.toUtf8(), QCryptographicHash::Md5).toHex();
+        const QUrl url(QStringLiteral("https://www.gravatar.com/avatar/%1?d=404&s=%2")
+                           .arg(QString::fromLatin1(hash))
+                           .arg(m_targetSize.width()));
+        m_nam = new QNetworkAccessManager(this);
+        QNetworkRequest req(url);
+        req.setTransferTimeout(5000);
+        m_reply = m_nam->get(req);
+        connect(m_reply, &QNetworkReply::finished, this, &AvatarImageResponse::onReplyFinished);
+    }
+
+    QQuickTextureFactory *textureFactory() const override
+    {
+        return m_image.isNull() ? nullptr : QQuickTextureFactory::textureFactoryForImage(m_image);
+    }
+
+    QString errorString() const override
+    {
+        return m_error;
+    }
+
+private:
+    void finishEmpty()
+    {
+        m_error = QStringLiteral("No avatar");
+        Q_EMIT finished();
+    }
+
+    void onReplyFinished()
+    {
+        if (!m_reply) {
+            finishEmpty();
+            return;
+        }
+        const int status = m_reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QByteArray data = m_reply->readAll();
+        const auto netErr = m_reply->error();
+        m_reply->deleteLater();
+        m_reply = nullptr;
+
+        if (netErr != QNetworkReply::NoError || status != 200 || data.isEmpty()) {
+            QMutexLocker lock(&m_provider->m_mutex);
+            if (m_provider->m_misses.size() > 2000) {
+                m_provider->m_misses.clear();
+            }
+            m_provider->m_misses.insert(m_email);
+            finishEmpty();
+            return;
+        }
+
+        QImage src;
+        if (!src.loadFromData(data)) {
+            QMutexLocker lock(&m_provider->m_mutex);
+            m_provider->m_misses.insert(m_email);
+            finishEmpty();
+            return;
+        }
+
+        const int side = qMax(36, m_targetSize.width());
+        QImage scaled = src.scaled(side, side, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        QImage circular(side, side, QImage::Format_ARGB32_Premultiplied);
+        circular.fill(Qt::transparent);
+
+        QPainter p(&circular);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        QPainterPath path;
+        path.addEllipse(0, 0, side, side);
+        p.setClipPath(path);
+        const int sx = (scaled.width() - side) / 2;
+        const int sy = (scaled.height() - side) / 2;
+        p.drawImage(0, 0, scaled, sx, sy, side, side);
+        p.end();
+
+        {
+            QMutexLocker lock(&m_provider->m_mutex);
+            if (m_provider->m_cache.size() > 500) {
+                m_provider->m_cache.clear();
+            }
+            m_provider->m_cache.insert(m_email, circular);
+        }
+        m_image = circular;
+        Q_EMIT finished();
+    }
+
+    AvatarImageProvider *m_provider = nullptr;
+    QString m_email;
+    QSize m_targetSize;
+    QNetworkAccessManager *m_nam = nullptr;
+    QNetworkReply *m_reply = nullptr;
+    QImage m_image;
+    QString m_error;
+};
+
+AvatarImageProvider::AvatarImageProvider() = default;
+
+QQuickImageResponse *AvatarImageProvider::requestImageResponse(const QString &id, const QSize &requestedSize)
+{
+    return new AvatarImageResponse(this, id, requestedSize);
+}
