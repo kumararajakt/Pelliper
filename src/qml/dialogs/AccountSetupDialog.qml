@@ -84,7 +84,7 @@ Kirigami.Dialog {
             wizard.step = 4
             accountController.testAndAddAccount({
                 "email": emailField.text.trim(),
-                "display_name": emailField.text.trim().split("@")[0],
+                "display_name": "",
                 "imap_host": imapHostField.text.trim(),
                 "imap_port": parseInt(imapPortField.text) || 993,
                 "imap_tls": "tls",
@@ -290,7 +290,7 @@ Kirigami.Dialog {
                         wizard.step = 4
                         accountController.testAndAddAccount({
                             "email": emailField.text.trim(),
-                            "display_name": emailField.text.trim().split("@")[0],
+                            "display_name": "",
                             "imap_host": imapHostField.text.trim(),
                             "imap_port": parseInt(imapPortField.text) || 993,
                             "imap_tls": "tls",

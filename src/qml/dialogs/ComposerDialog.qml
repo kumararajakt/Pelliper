@@ -22,6 +22,26 @@ Kirigami.Dialog {
 
     signal sendRequested(var accountId, string to, string cc, string bcc, string subject, string body, var attachments)
 
+    function defaultAccountId(accId) {
+        if (accId > 0) return accId
+        const list = accountController.accounts
+        return list.length > 0 ? list[0].id : 1
+    }
+
+    function syncFromCombo() {
+        const list = accountController.accounts
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].id === composer.accountId) {
+                fromCombo.currentIndex = i
+                return
+            }
+        }
+        if (list.length > 0) {
+            fromCombo.currentIndex = 0
+            composer.accountId = list[0].id
+        }
+    }
+
     function signatureForAccount(accId) {
         const list = accountController.accounts
         for (let i = 0; i < list.length; ++i) {
@@ -60,7 +80,8 @@ Kirigami.Dialog {
     }
 
     function openCompose(accId) {
-        accountId = accId > 0 ? accId : 1
+        accountId = defaultAccountId(accId)
+        syncFromCombo()
         draftId = 0
         dirty = false
         draftStatusText = ""
@@ -77,7 +98,8 @@ Kirigami.Dialog {
     }
 
     function openReply(accId, senderAddr, senderName, subj, dateStr, origBody) {
-        accountId = accId > 0 ? accId : 1
+        accountId = defaultAccountId(accId)
+        syncFromCombo()
         draftId = 0
         dirty = false
         draftStatusText = ""
@@ -104,7 +126,8 @@ Kirigami.Dialog {
     }
 
     function openForward(accId, senderName, toStr, subj, dateStr, origBody, origAttachments) {
-        accountId = accId > 0 ? accId : 1
+        accountId = defaultAccountId(accId)
+        syncFromCombo()
         draftId = 0
         dirty = false
         draftStatusText = ""
@@ -145,6 +168,31 @@ Kirigami.Dialog {
 
         RowLayout {
             Layout.fillWidth: true
+            visible: accountController.accountCount > 1
+            Controls.Label { text: i18n("From:"); Layout.preferredWidth: 58 }
+            Controls.ComboBox {
+                id: fromCombo
+                Layout.fillWidth: true
+                model: accountController.accounts
+                textRole: "email"
+                displayText: {
+                    const acc = accountController.accounts[currentIndex]
+                    if (!acc) return ""
+                    return acc.display_name && acc.display_name.length > 0
+                        ? (acc.display_name + " <" + acc.email + ">")
+                        : acc.email
+                }
+                onActivated: (idx) => {
+                    const acc = accountController.accounts[idx]
+                    if (acc) {
+                        composer.accountId = acc.id
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
             Controls.Label { text: i18n("To:"); Layout.preferredWidth: 58 }
             Controls.TextField {
                 id: toField
@@ -152,9 +200,11 @@ Kirigami.Dialog {
                 placeholderText: i18n("recipient@example.com")
                 onTextChanged: {
                     const lastPart = text.split(",").pop().trim()
-                    messageController.suggestContacts(lastPart)
-                    if (lastPart.length > 0) contactPopup.open()
-                    else contactPopup.close()
+                    if (lastPart.length > 0) {
+                        messageController.suggestContacts(lastPart)
+                    } else {
+                        contactPopup.close()
+                    }
                 }
             }
             Controls.Button {
@@ -166,11 +216,11 @@ Kirigami.Dialog {
 
         Controls.Popup {
             id: contactPopup
-            x: toField.x
-            y: toField.y + toField.height + 2
+            parent: toField
+            x: 0
+            y: toField.height + 2
             width: toField.width
             padding: 0
-            visible: opened && messageController.contactSuggestions.length > 0
             contentItem: ListView {
                 implicitHeight: Math.min(contentHeight, 160)
                 model: messageController.contactSuggestions
@@ -187,6 +237,18 @@ Kirigami.Dialog {
                         contactPopup.close()
                         toField.forceActiveFocus()
                     }
+                }
+            }
+        }
+
+        Connections {
+            target: messageController
+            function onContactSuggestionsChanged() {
+                const lastPart = toField.text.split(",").pop().trim()
+                if (toField.activeFocus && lastPart.length > 0 && messageController.contactSuggestions.length > 0) {
+                    contactPopup.open()
+                } else {
+                    contactPopup.close()
                 }
             }
         }
