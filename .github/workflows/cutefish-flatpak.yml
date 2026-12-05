@@ -6,6 +6,9 @@ on:
       - '*'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   flatpak-cutefish:
     name: Build Cutefish Flatpak (x86_64)
@@ -53,3 +56,9 @@ jobs:
           bundle: com.pelliper.PelliperCutefish.flatpak
           manifest-path: packaging/cutefish/com.pelliper.PelliperCutefish.json
           cache-key: flatpak-cutefish-${{ hashFiles('packaging/cutefish/com.pelliper.PelliperCutefish.json', 'packaging/cargo-sources.json') }}
+
+      - name: Publish to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: com.pelliper.PelliperCutefish.flatpak
