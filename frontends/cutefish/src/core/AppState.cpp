@@ -1,5 +1,7 @@
 #include "core/AppState.h"
 
+#include <algorithm>
+#include <ctime>
 #include <iostream>
 
 namespace pelliper::core {
@@ -76,7 +78,25 @@ MessageSummary parseSummary(const JsonValue& obj)
         item.isStarred = obj["is_starred"].toBool();
     }
     item.bodySynced = obj["body_synced"].toBool();
+    item.threadCount = std::max(1, static_cast<int>(obj["thread_count"].toInt(1)));
     return item;
+}
+
+std::string formatDateTs(int64_t ts)
+{
+    if (ts <= 0) {
+        return {};
+    }
+    const std::time_t t = static_cast<std::time_t>(ts);
+    std::tm tmBuf{};
+    if (!localtime_r(&t, &tmBuf)) {
+        return {};
+    }
+    char buf[64];
+    if (std::strftime(buf, sizeof(buf), "%b %d, %I:%M %p", &tmBuf) == 0) {
+        return {};
+    }
+    return std::string(buf);
 }
 
 } // namespace
@@ -152,6 +172,10 @@ void AppState::loadMessages(int64_t folderId, int limit, int offset)
 {
     m_activeFolderId = folderId;
     m_activeFolderRole.clear();
+    m_activeQuery.clear();
+    m_currentLimit = limit;
+    m_loadingMore = true;
+    m_hasMore = true;
     m_activeSearchId++;
     JsonValue params = JsonValue::object({
         {"folder_id", JsonValue(folderId)},
@@ -161,16 +185,19 @@ void AppState::loadMessages(int64_t folderId, int limit, int offset)
         {"search_id", JsonValue(m_activeSearchId)},
     });
 
-    m_client.sendRequest("message.search", std::move(params), [this, offset](const JsonValue& result, const JsonValue& error) {
+    m_client.sendRequest("message.search", std::move(params), [this, limit, offset](const JsonValue& result, const JsonValue& error) {
+        m_loadingMore = false;
         if (!error.isNull() || !result.isObject()) {
             return;
         }
         if (offset == 0) {
             m_messages.clear();
         }
-        for (const auto& entry : result["messages"].toArray()) {
+        const auto& arr = result["messages"].toArray();
+        for (const auto& entry : arr) {
             m_messages.push_back(parseSummary(entry));
         }
+        m_hasMore = static_cast<int>(arr.size()) >= limit;
         if (onMessagesChanged) {
             onMessagesChanged();
         }
@@ -181,6 +208,10 @@ void AppState::loadMessagesByRole(const std::string& folderRole, int limit)
 {
     m_activeFolderId = 0;
     m_activeFolderRole = folderRole;
+    m_activeQuery.clear();
+    m_currentLimit = limit;
+    m_loadingMore = true;
+    m_hasMore = true;
     m_activeSearchId++;
     JsonValue params = JsonValue::object({
         {"folder_role", JsonValue(folderRole)},
@@ -190,18 +221,82 @@ void AppState::loadMessagesByRole(const std::string& folderRole, int limit)
         {"search_id", JsonValue(m_activeSearchId)},
     });
 
-    m_client.sendRequest("message.search", std::move(params), [this](const JsonValue& result, const JsonValue& error) {
+    m_client.sendRequest("message.search", std::move(params), [this, limit](const JsonValue& result, const JsonValue& error) {
+        m_loadingMore = false;
         if (!error.isNull() || !result.isObject()) {
             return;
         }
         m_messages.clear();
-        for (const auto& entry : result["messages"].toArray()) {
+        const auto& arr = result["messages"].toArray();
+        for (const auto& entry : arr) {
             m_messages.push_back(parseSummary(entry));
         }
+        m_hasMore = static_cast<int>(arr.size()) >= limit;
         if (onMessagesChanged) {
             onMessagesChanged();
         }
     });
+}
+
+void AppState::loadMoreMessages()
+{
+    if (m_loadingMore || !m_hasMore || (m_activeFolderId <= 0 && m_activeFolderRole.empty())) {
+        return;
+    }
+    m_loadingMore = true;
+    m_currentLimit += 100;
+    const int reqLimit = m_currentLimit;
+    m_activeSearchId++;
+
+    JsonValue params = JsonValue::object({
+        {"query", JsonValue(m_activeQuery)},
+        {"limit", JsonValue(reqLimit)},
+        {"server_search", JsonValue(false)},
+        {"search_id", JsonValue(m_activeSearchId)},
+    });
+    if (m_activeFolderId > 0) {
+        params.insert("folder_id", JsonValue(m_activeFolderId));
+    } else if (!m_activeFolderRole.empty()) {
+        params.insert("folder_role", JsonValue(m_activeFolderRole));
+    }
+
+    m_client.sendRequest("message.search", std::move(params), [this, reqLimit](const JsonValue& result, const JsonValue& error) {
+        m_loadingMore = false;
+        if (!error.isNull() || !result.isObject()) {
+            return;
+        }
+        const auto& arr = result["messages"].toArray();
+        m_messages.clear();
+        for (const auto& entry : arr) {
+            m_messages.push_back(parseSummary(entry));
+        }
+        m_hasMore = static_cast<int>(arr.size()) >= reqLimit;
+        if (onMessagesChanged) {
+            onMessagesChanged();
+        }
+    });
+}
+
+void AppState::prefetchVisibleBodies(size_t firstRow, size_t lastRow)
+{
+    if (m_messages.empty()) {
+        return;
+    }
+    const size_t start = std::min(firstRow, m_messages.size() - 1);
+    const size_t end = std::min(m_messages.size() - 1, lastRow + 15);
+    std::unordered_map<int64_t, JsonValue::Array> byAccount;
+    for (size_t i = start; i <= end; ++i) {
+        const auto& m = m_messages[i];
+        if (!m.bodySynced && m.id > 0) {
+            byAccount[m.accountId].push_back(JsonValue(m.id));
+        }
+    }
+    for (auto& [accountId, ids] : byAccount) {
+        m_client.sendRequest("message.prefetch_bodies", JsonValue::object({
+            {"account_id", JsonValue(accountId)},
+            {"message_ids", JsonValue(std::move(ids))},
+        }));
+    }
 }
 
 void AppState::openMessage(int64_t accountId, int64_t messageId)
@@ -240,6 +335,24 @@ void AppState::openMessage(int64_t accountId, int64_t messageId)
             m_activeMessage.attachments.push_back(std::move(info));
         }
 
+        const auto& threadArr = result["thread"].toArray();
+        for (size_t i = 0; i < threadArr.size(); ++i) {
+            const auto& tm = threadArr[i];
+            ThreadMessage entry;
+            entry.id = tm["id"].toInt();
+            parseFirstAddress(tm["from_json"].toString(), entry.senderName, entry.senderAddress);
+            entry.dateText = formatDateTs(tm["date_ts"].toInt());
+            entry.snippet = tm["snippet"].toString();
+            entry.textPlain = tm["text_plain"].toString();
+            entry.textHtml = tm["text_html"].toString();
+            entry.bodySynced = tm["body_synced"].toBool();
+            const int flags = static_cast<int>(tm["flags_bitmask"].toInt());
+            entry.isRead = (flags & 1) != 0;
+            const bool isLatest = (i + 1 == threadArr.size());
+            entry.expanded = isLatest || !entry.isRead;
+            m_activeMessage.threadMessages.push_back(std::move(entry));
+        }
+
         if (onActiveMessageChanged) {
             onActiveMessageChanged();
         }
@@ -250,6 +363,7 @@ void AppState::searchMessages(const std::string& query, bool serverSearch)
 {
     if (query.empty()) {
         m_activeSearchId = 0;
+        m_activeQuery.clear();
         if (m_activeFolderId > 0) {
             loadMessages(m_activeFolderId);
         } else if (!m_activeFolderRole.empty()) {
@@ -258,6 +372,9 @@ void AppState::searchMessages(const std::string& query, bool serverSearch)
         return;
     }
 
+    m_activeQuery = query;
+    m_currentLimit = 100;
+    m_hasMore = true;
     m_activeSearchId++;
     JsonValue params = JsonValue::object({
         {"query", JsonValue(query)},
@@ -722,6 +839,9 @@ void AppState::handleNotification(std::string_view method, const JsonValue& para
         }
         if (onMessagesChanged) {
             onMessagesChanged();
+        }
+        if (m_activeMessage.summary.id == msgId && msgId > 0) {
+            openMessage(m_activeMessage.summary.accountId, msgId);
         }
     }
 }

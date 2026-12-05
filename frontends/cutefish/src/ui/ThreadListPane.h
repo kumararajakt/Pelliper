@@ -23,6 +23,7 @@ public:
 
     void reload();
     void setFolderTitle(const std::string& title);
+    void toggleSearch();
     int64_t selectedMessageId() const { return m_selectedMessageId; }
 
     std::function<void(int64_t accountId, int64_t messageId)> onMessageSelected;

@@ -46,6 +46,21 @@ struct MessageSummary
     bool isRead = false;
     bool isStarred = false;
     bool bodySynced = false;
+    int threadCount = 1;
+};
+
+struct ThreadMessage
+{
+    int64_t id = 0;
+    std::string senderName;
+    std::string senderAddress;
+    std::string dateText;
+    std::string snippet;
+    std::string textPlain;
+    std::string textHtml;
+    bool bodySynced = false;
+    bool isRead = true;
+    bool expanded = false;
 };
 
 struct AttachmentInfo
@@ -66,6 +81,7 @@ struct MessageDetail
     std::string textPlain;
     std::string textHtml;
     std::vector<AttachmentInfo> attachments;
+    std::vector<ThreadMessage> threadMessages;
 };
 
 class AppState
@@ -77,6 +93,8 @@ public:
     void refreshFolders();
     void loadMessages(int64_t folderId, int limit = 100, int offset = 0);
     void loadMessagesByRole(const std::string& folderRole, int limit = 100);
+    void loadMoreMessages();
+    void prefetchVisibleBodies(size_t firstRow, size_t lastRow);
     void openMessage(int64_t accountId, int64_t messageId);
     void searchMessages(const std::string& query, bool serverSearch = false);
     void setMessageFlags(int64_t accountId, int64_t messageId, const std::string& flag, bool value);
@@ -142,6 +160,10 @@ private:
     MessageDetail m_activeMessage;
     int64_t m_activeFolderId = 0;
     std::string m_activeFolderRole;
+    std::string m_activeQuery;
+    int m_currentLimit = 100;
+    bool m_loadingMore = false;
+    bool m_hasMore = true;
     int m_activeSearchId = 0;
     std::string m_oauthSessionId;
     std::function<void(bool, const std::string&, const std::string&, int64_t, const std::string&)> m_oauthCompletedCb;

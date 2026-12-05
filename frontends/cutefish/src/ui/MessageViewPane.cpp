@@ -11,6 +11,109 @@ namespace pelliper::ui {
 
 namespace {
 
+class ThreadCardHeader : public cutefish::ui::Row
+{
+public:
+    ThreadCardHeader() = default;
+    bool acceptsPointer() const override { return true; }
+    std::function<void()> onClicked;
+
+protected:
+    void pointerPress(const cutefish::ui::PointerEvent&) override
+    {
+        if (onClicked) {
+            onClicked();
+        }
+    }
+};
+
+class ThreadCardView : public cutefish::ui::Column
+{
+public:
+    ThreadCardView(const core::ThreadMessage& tm,
+                   const std::vector<core::AttachmentInfo>& attachments,
+                   std::function<void(int64_t, std::function<void(const std::string&)>)> fetchAtt)
+        : m_expanded(tm.expanded)
+    {
+        setSpacing(6);
+        setMargins({12, 10, 12, 10});
+
+        auto* hdr = addChild<ThreadCardHeader>();
+        hdr->setSpacing(8);
+        hdr->setLayoutHints({.fillWidth = true});
+
+        m_arrow = hdr->addChild<cutefish::ui::Label>(m_expanded ? "▾" : "▸");
+        m_arrow->setFontSize(12);
+        m_arrow->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
+        m_arrow->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+
+        const std::string& sender = tm.senderName.empty() ? tm.senderAddress : tm.senderName;
+        auto* senderLbl = hdr->addChild<cutefish::ui::Label>(sender.empty() ? "(Unknown)" : sender);
+        senderLbl->setFontSize(13);
+        senderLbl->setWeight(600);
+        senderLbl->setElide(cutefish::ui::Label::Elide::Right);
+        senderLbl->setLayoutHints({.fillWidth = true, .alignment = cutefish::ui::Alignment::Center});
+
+        auto* dateLbl = hdr->addChild<cutefish::ui::Label>(tm.dateText);
+        dateLbl->setFontSize(12);
+        dateLbl->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
+        dateLbl->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+
+        m_snippetLbl = addChild<cutefish::ui::Label>(tm.snippet);
+        m_snippetLbl->setFontSize(12);
+        m_snippetLbl->setElide(cutefish::ui::Label::Elide::Right);
+        m_snippetLbl->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
+        m_snippetLbl->setLayoutHints({.fillWidth = true});
+
+        m_bodyContainer = addChild<cutefish::ui::Column>();
+        m_bodyContainer->setLayoutHints({.fillWidth = true});
+
+        if (!tm.textHtml.empty()) {
+            auto* html = m_bodyContainer->addChild<html::HtmlCanvasView>();
+            html->setLayoutHints({.fillWidth = true});
+            html->onFetchAttachment = std::move(fetchAtt);
+            html->setHtml(tm.textHtml, attachments);
+        } else {
+            const std::string text = !tm.textPlain.empty()
+                                         ? tm.textPlain
+                                         : (tm.bodySynced ? "(Empty message)" : "Loading message body…");
+            auto* lbl = m_bodyContainer->addChild<cutefish::ui::Label>(text);
+            lbl->setFontSize(13);
+            lbl->setWrap(true);
+            lbl->setLayoutHints({.fillWidth = true});
+        }
+
+        hdr->onClicked = [this]() {
+            m_expanded = !m_expanded;
+            m_arrow->setText(m_expanded ? "▾" : "▸");
+            m_snippetLbl->setVisible(!m_expanded);
+            m_bodyContainer->setVisible(m_expanded);
+            requestLayout();
+        };
+
+        m_snippetLbl->setVisible(!m_expanded);
+        m_bodyContainer->setVisible(m_expanded);
+    }
+
+protected:
+    void paint(cutefish::ui::Painter& painter) override
+    {
+        const auto& colors = cutefish::ui::ColorProvider::current();
+        const cutefish::ui::RectF r = localRect();
+        painter.drawRoundedRect(r, {.radius = 8},
+                                colors.get(cutefish::ui::ColorId::SecondBackground),
+                                1,
+                                colors.get(cutefish::ui::ColorId::Separator));
+        cutefish::ui::Column::paint(painter);
+    }
+
+private:
+    bool m_expanded = false;
+    cutefish::ui::Label* m_arrow = nullptr;
+    cutefish::ui::Label* m_snippetLbl = nullptr;
+    cutefish::ui::Column* m_bodyContainer = nullptr;
+};
+
 std::string formatSize(int64_t bytes)
 {
     if (bytes < 1024) {
@@ -55,69 +158,18 @@ MessageViewPane::MessageViewPane(core::AppState& state)
     m_metaLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
     m_metaLabel->setLayoutHints({.fillWidth = true});
 
-    auto* actionsRow = m_headerBox->addChild<cutefish::ui::Row>();
-    actionsRow->setSpacing(8);
-    actionsRow->setMargins({0, 4, 0, 0});
-
-    m_readBtn = actionsRow->addChild<cutefish::ui::Button>("Mark Unread");
-    m_readBtn->onClicked = [this]() {
-        const auto& msg = m_state.activeMessage().summary;
-        if (msg.id > 0) {
-            m_state.setMessageFlags(msg.accountId, msg.id, "is_read", !msg.isRead);
-        }
-    };
-
-    m_starBtn = actionsRow->addChild<cutefish::ui::Button>("Star");
-    m_starBtn->onClicked = [this]() {
-        const auto& msg = m_state.activeMessage().summary;
-        if (msg.id > 0) {
-            m_state.setMessageFlags(msg.accountId, msg.id, "is_starred", !msg.isStarred);
-        }
-    };
-
-    m_archiveBtn = actionsRow->addChild<cutefish::ui::Button>("Archive");
-    m_archiveBtn->onClicked = [this]() {
-        const auto& msg = m_state.activeMessage().summary;
-        if (msg.id > 0) {
-            m_state.archiveMessage(msg.id);
-        }
-    };
-
-    m_deleteBtn = actionsRow->addChild<cutefish::ui::Button>("Delete");
-    m_deleteBtn->onClicked = [this]() {
-        const auto& msg = m_state.activeMessage().summary;
-        if (msg.id > 0) {
-            m_state.deleteMessage(msg.accountId, msg.id);
-        }
-    };
-
-    auto* replyBtn = actionsRow->addChild<cutefish::ui::Button>("Reply");
-    replyBtn->onClicked = [this]() {
-        if (m_state.activeMessage().summary.id > 0 && onReplyRequested) {
-            onReplyRequested(m_state.activeMessage(), false);
-        }
-    };
-
-    auto* replyAllBtn = actionsRow->addChild<cutefish::ui::Button>("Reply All");
-    replyAllBtn->onClicked = [this]() {
-        if (m_state.activeMessage().summary.id > 0 && onReplyRequested) {
-            onReplyRequested(m_state.activeMessage(), true);
-        }
-    };
-
-    auto* forwardBtn = actionsRow->addChild<cutefish::ui::Button>("Forward");
-    forwardBtn->onClicked = [this]() {
-        if (m_state.activeMessage().summary.id > 0 && onForwardRequested) {
-            onForwardRequested(m_state.activeMessage());
-        }
-    };
-
     m_bodyScroll = addChild<cutefish::ui::ScrollView>();
     m_bodyScroll->setLayoutHints({.fillWidth = true, .fillHeight = true});
     m_bodyScroll->setVisible(false);
 
     auto* bodyContainer = m_bodyScroll->setContent<cutefish::ui::Column>();
+    bodyContainer->setSpacing(10);
     bodyContainer->setMargins({16, 12, 16, 20});
+
+    m_threadBox = bodyContainer->addChild<cutefish::ui::Column>();
+    m_threadBox->setSpacing(10);
+    m_threadBox->setLayoutHints({.fillWidth = true});
+    m_threadBox->setVisible(false);
 
     m_htmlView = bodyContainer->addChild<html::HtmlCanvasView>();
     m_htmlView->setLayoutHints({.fillWidth = true});
@@ -193,6 +245,25 @@ void MessageViewPane::rebuildAttachments(const std::vector<core::AttachmentInfo>
     m_attachmentBar->setVisible(count > 0);
 }
 
+void MessageViewPane::rebuildThread(const core::MessageDetail& detail)
+{
+    while (!m_threadBox->children().empty()) {
+        m_threadBox->takeChild(m_threadBox->children().front().get());
+    }
+    auto fetchAtt = [this](int64_t attachmentId, std::function<void(const std::string&)> done) {
+        m_state.fetchAttachment(attachmentId,
+                                [done = std::move(done)](const std::string& localPath, const std::string&) {
+                                    if (done) {
+                                        done(localPath);
+                                    }
+                                });
+    };
+    for (const auto& tm : detail.threadMessages) {
+        auto* card = m_threadBox->addChild<ThreadCardView>(tm, detail.attachments, fetchAtt);
+        card->setLayoutHints({.fillWidth = true});
+    }
+}
+
 void MessageViewPane::reload()
 {
     const auto& detail = m_state.activeMessage();
@@ -204,6 +275,7 @@ void MessageViewPane::reload()
 
     if (!hasMessage) {
         m_attachmentBar->setVisible(false);
+        m_threadBox->setVisible(false);
         m_htmlView->clear();
         requestLayout();
         return;
@@ -225,23 +297,29 @@ void MessageViewPane::reload()
     }
     m_metaLabel->setText(meta);
 
-    m_readBtn->setText(detail.summary.isRead ? "Mark Unread" : "Mark Read");
-    m_starBtn->setText(detail.summary.isStarred ? "Unstar" : "Star");
-
-    if (!detail.textHtml.empty()) {
-        m_htmlView->setVisible(true);
-        m_bodyLabel->setVisible(false);
-        m_htmlView->setHtml(detail.textHtml, detail.attachments);
-    } else {
+    if (detail.threadMessages.size() > 1) {
         m_htmlView->clear();
         m_htmlView->setVisible(false);
-        m_bodyLabel->setVisible(true);
-        if (!detail.textPlain.empty()) {
-            m_bodyLabel->setText(detail.textPlain);
-        } else if (!detail.summary.snippet.empty()) {
-            m_bodyLabel->setText(detail.summary.snippet);
+        m_bodyLabel->setVisible(false);
+        m_threadBox->setVisible(true);
+        rebuildThread(detail);
+    } else {
+        m_threadBox->setVisible(false);
+        if (!detail.textHtml.empty()) {
+            m_htmlView->setVisible(true);
+            m_bodyLabel->setVisible(false);
+            m_htmlView->setHtml(detail.textHtml, detail.attachments);
         } else {
-            m_bodyLabel->setText("(Empty message body)");
+            m_htmlView->clear();
+            m_htmlView->setVisible(false);
+            m_bodyLabel->setVisible(true);
+            if (!detail.textPlain.empty()) {
+                m_bodyLabel->setText(detail.textPlain);
+            } else if (!detail.summary.snippet.empty()) {
+                m_bodyLabel->setText(detail.summary.snippet);
+            } else {
+                m_bodyLabel->setText("(Empty message body)");
+            }
         }
     }
 

@@ -20,24 +20,19 @@ public:
 
     void reload();
 
-    std::function<void(const core::MessageDetail& msg, bool replyAll)> onReplyRequested;
-    std::function<void(const core::MessageDetail& msg)> onForwardRequested;
-
 protected:
     void paint(cutefish::ui::Painter& painter) override;
 
 private:
     void rebuildAttachments(const std::vector<core::AttachmentInfo>& attachments);
+    void rebuildThread(const core::MessageDetail& detail);
 
     core::AppState& m_state;
     cutefish::ui::Column* m_headerBox = nullptr;
     cutefish::ui::Label* m_subjectLabel = nullptr;
     cutefish::ui::Label* m_metaLabel = nullptr;
-    cutefish::ui::Button* m_readBtn = nullptr;
-    cutefish::ui::Button* m_starBtn = nullptr;
-    cutefish::ui::Button* m_archiveBtn = nullptr;
-    cutefish::ui::Button* m_deleteBtn = nullptr;
     cutefish::ui::ScrollView* m_bodyScroll = nullptr;
+    cutefish::ui::Column* m_threadBox = nullptr;
     html::HtmlCanvasView* m_htmlView = nullptr;
     cutefish::ui::Label* m_bodyLabel = nullptr;
     cutefish::ui::Row* m_attachmentBar = nullptr;

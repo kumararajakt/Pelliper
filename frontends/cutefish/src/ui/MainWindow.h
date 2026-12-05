@@ -12,6 +12,7 @@
 
 #include <ui/about_dialog.h>
 #include <ui/button.h>
+#include <ui/header_button.h>
 #include <ui/label.h>
 #include <ui/layout.h>
 #include <ui/menu.h>
@@ -36,6 +37,7 @@ private:
     void setupMainMenu();
     void setupStatusItem();
     void updateAccountViewState();
+    void updateMessageToolbar();
     void openAccountSetup();
     void openComposer();
     void openSettings();
@@ -46,9 +48,13 @@ private:
     core::SettingsStore& m_settings;
 
     cutefish::ui::Window m_window;
-    cutefish::ui::Button* m_composeBtn = nullptr;
+    cutefish::ui::HeaderButton* m_composeBtn = nullptr;
+    cutefish::ui::HeaderButton* m_searchBtn = nullptr;
+    cutefish::ui::Row* m_msgActionsRow = nullptr;
+    cutefish::ui::HeaderButton* m_flagBtn = nullptr;
     cutefish::ui::Column* m_welcomePage = nullptr;
     cutefish::ui::Row* m_splitRow = nullptr;
+    bool m_hasAccounts = false;
 
     FolderSidebar* m_folderSidebar = nullptr;
     ThreadListPane* m_threadListPane = nullptr;
