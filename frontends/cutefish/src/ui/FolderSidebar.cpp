@@ -5,6 +5,7 @@
 #include <ui/color_id.h>
 #include <ui/color_provider.h>
 #include <ui/dialog_window.h>
+#include <ui/icon.h>
 #include <ui/label.h>
 #include <ui/painter.h>
 #include <ui/text_field.h>
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <cctype>
 #include <map>
+#include <unordered_map>
 
 namespace pelliper::ui {
 
@@ -65,6 +67,65 @@ bool lessIgnoreCase(const std::string& a, const std::string& b)
     return a.size() < b.size();
 }
 
+void registerFolderGlyphs()
+{
+    static bool registered = false;
+    if (registered) {
+        return;
+    }
+    registered = true;
+
+    using cutefish::ui::Icon;
+    Icon::registerGlyph(
+        "f-inbox",
+        R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2.5 3h11l1.5 6.2V13a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V9.2L2.5 3zm1 1.2L2.3 9h3.4l.8 1.5h3l.8-1.5h3.4l-1.2-4.8h-9z"/></svg>)");
+    Icon::registerGlyph(
+        "f-starred",
+        R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.6l1.95 4 4.4.64-3.18 3.1.75 4.38L8 11.65l-3.92 2.07.75-4.38L1.65 6.24l4.4-.64L8 1.6z"/></svg>)");
+    Icon::registerGlyph(
+        "f-drafts",
+        R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M3 2.5A1.5 1.5 0 0 1 4.5 1h5l3.5 3.5v9A1.5 1.5 0 0 1 11.5 15h-7A1.5 1.5 0 0 1 3 13.5v-11zm6 .2V5h2.3L9 2.7zM5 8h6v1.2H5V8zm0 2.5h4.5v1.2H5v-1.2z"/></svg>)");
+    Icon::registerGlyph(
+        "f-sent",
+        R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M14.5 2L1.5 7.4l4.6 2 1.8 4.6L14.5 2zM6.8 8.7l4.8-4.2-3.7 5.7-.6 1.6-1-2.5.5-.6z"/></svg>)");
+    Icon::registerGlyph(
+        "f-archive",
+        R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 3h12v3H2V3zm1 4h10v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7zm3 2.5h4v1.2H6V9.5z"/></svg>)");
+    Icon::registerGlyph(
+        "f-spam",
+        R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M5.2 2h5.6L14 5.2v5.6L10.8 14H5.2L2 10.8V5.2L5.2 2zm2.2 3v4.5h1.2V5H7.4zm0 5.6V12h1.2v-1.4H7.4z"/></svg>)");
+    Icon::registerGlyph(
+        "f-trash",
+        R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M6 2h4l.6 1H13v1.2H3V3h2.4L6 2zm-2 3.2h8v8.3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5.2z"/></svg>)");
+    Icon::registerGlyph(
+        "f-folder",
+        R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 3.5A1.5 1.5 0 0 1 3.5 2h3l1.3 1.5H12.5A1.5 1.5 0 0 1 14 5v7.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-9z"/></svg>)");
+}
+
+const char* glyphForRole(std::string_view role)
+{
+    if (role == "inbox") return "f-inbox";
+    if (role == "important" || role == "starred") return "f-starred";
+    if (role == "drafts") return "f-drafts";
+    if (role == "sent") return "f-sent";
+    if (role == "archive") return "f-archive";
+    if (role == "spam") return "f-spam";
+    if (role == "trash") return "f-trash";
+    return "f-folder";
+}
+
+int rolePriority(std::string_view role)
+{
+    if (role == "inbox") return 0;
+    if (role == "important" || role == "starred") return 1;
+    if (role == "drafts") return 2;
+    if (role == "sent") return 3;
+    if (role == "archive") return 4;
+    if (role == "spam") return 5;
+    if (role == "trash") return 6;
+    return 100;
+}
+
 std::vector<std::string> splitPath(const std::string& path, const std::string& delim)
 {
     std::vector<std::string> parts;
@@ -99,7 +160,10 @@ public:
 
         m_arrowLabel = addChild<cutefish::ui::Label>();
         m_arrowLabel->setFontSize(11);
-        m_arrowLabel->setLayoutHints({.alignment = cutefish::ui::Alignment::Center, .preferredWidth = 14});
+        m_arrowLabel->setLayoutHints({.alignment = cutefish::ui::Alignment::Center, .preferredWidth = 12});
+
+        m_iconView = addChild<cutefish::ui::Icon>("f-folder", 14);
+        m_iconView->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
 
         m_nameLabel = addChild<cutefish::ui::Label>();
         m_nameLabel->setElide(cutefish::ui::Label::Elide::Right);
@@ -126,9 +190,12 @@ public:
 
         m_nameLabel->setText(node.label);
         if (node.isSectionHeader) {
+            m_iconView->setVisible(false);
             m_nameLabel->setFontSize(12);
             m_nameLabel->setWeight(600);
         } else {
+            m_iconView->setVisible(true);
+            m_iconView->setIconName(glyphForRole(node.role));
             m_nameLabel->setFontSize(13);
             m_nameLabel->setWeight(node.unreadCount > 0 ? 600 : 400);
         }
@@ -140,6 +207,7 @@ public:
 
         if (m_selected) {
             m_arrowLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::HighlightedText));
+            m_iconView->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::HighlightedText));
             m_nameLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::HighlightedText));
             m_unreadLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::HighlightedText));
         } else if (node.isSectionHeader) {
@@ -148,6 +216,8 @@ public:
             m_unreadLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
         } else {
             m_arrowLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
+            m_iconView->setColor(cutefish::ui::ColorRecipe(
+                node.role == "inbox" ? cutefish::ui::ColorId::Highlight : cutefish::ui::ColorId::DisabledText));
             m_nameLabel->setColor(std::nullopt);
             m_unreadLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
         }
@@ -185,6 +255,7 @@ protected:
 
 private:
     cutefish::ui::Label* m_arrowLabel = nullptr;
+    cutefish::ui::Icon* m_iconView = nullptr;
     cutefish::ui::Label* m_nameLabel = nullptr;
     cutefish::ui::Label* m_unreadLabel = nullptr;
     bool m_selected = false;
@@ -195,6 +266,7 @@ private:
 FolderSidebar::FolderSidebar(core::AppState& state)
     : m_state(state)
 {
+    registerFolderGlyphs();
     m_listView = addChild<cutefish::ui::ListView>();
     m_listView->setRowHeight(32);
     m_listView->setMargins({0, 6, 0, 8});
@@ -457,10 +529,30 @@ void FolderSidebar::rebuildTree()
             continue;
         }
 
-        // Sort folders case-insensitively by effective path so parents precede children
+        // Sort folders by Thunderbird/Apple Mail role priority, keeping parent/child hierarchy intact
+        std::unordered_map<std::string, int> rootPriority;
+        for (const auto* f : customList) {
+            const std::string eff = effectiveGmailPath(f->fullPath);
+            const auto parts = splitPath(eff, f->delimiter);
+            if (parts.size() == 1) {
+                rootPriority[eff] = rolePriority(f->role);
+            }
+        }
+
         auto sorted = customList;
-        std::sort(sorted.begin(), sorted.end(), [](const core::FolderInfo* a, const core::FolderInfo* b) {
-            return lessIgnoreCase(effectiveGmailPath(a->fullPath), effectiveGmailPath(b->fullPath));
+        std::sort(sorted.begin(), sorted.end(), [&](const core::FolderInfo* a, const core::FolderInfo* b) {
+            const std::string effA = effectiveGmailPath(a->fullPath);
+            const std::string effB = effectiveGmailPath(b->fullPath);
+            const auto partsA = splitPath(effA, a->delimiter);
+            const auto partsB = splitPath(effB, b->delimiter);
+            const std::string rootA = partsA.empty() ? effA : partsA.front();
+            const std::string rootB = partsB.empty() ? effB : partsB.front();
+            const int prioA = rootPriority.contains(rootA) ? rootPriority[rootA] : rolePriority(a->role);
+            const int prioB = rootPriority.contains(rootB) ? rootPriority[rootB] : rolePriority(b->role);
+            if (prioA != prioB) {
+                return prioA < prioB;
+            }
+            return lessIgnoreCase(effA, effB);
         });
 
         std::unordered_set<std::string> presentPaths;

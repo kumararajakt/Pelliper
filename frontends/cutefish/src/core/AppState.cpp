@@ -301,6 +301,13 @@ void AppState::prefetchVisibleBodies(size_t firstRow, size_t lastRow)
 
 void AppState::openMessage(int64_t accountId, int64_t messageId)
 {
+    for (const auto& msg : m_messages) {
+        if (msg.id == messageId && !msg.isRead) {
+            setMessageFlags(accountId, messageId, "is_read", true);
+            break;
+        }
+    }
+
     JsonValue params = JsonValue::object({
         {"account_id", JsonValue(accountId)},
         {"message_id", JsonValue(messageId)},
@@ -414,6 +421,17 @@ void AppState::setMessageFlags(int64_t accountId, int64_t messageId, const std::
     for (auto& msg : m_messages) {
         if (msg.id == messageId) {
             if (flag == "is_read") {
+                if (msg.isRead != value) {
+                    for (auto& folder : m_folders) {
+                        if (folder.id == msg.folderId) {
+                            folder.unreadCount = std::max(0, folder.unreadCount + (value ? -1 : 1));
+                            if (onFoldersChanged) {
+                                onFoldersChanged();
+                            }
+                            break;
+                        }
+                    }
+                }
                 msg.isRead = value;
             } else if (flag == "is_starred") {
                 msg.isStarred = value;

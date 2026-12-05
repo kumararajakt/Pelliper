@@ -49,6 +49,7 @@ public:
                       cutefish::ui::Label* folderLabel,
                       cutefish::ui::View* selectBtn,
                       cutefish::ui::View* searchBtn,
+                      cutefish::ui::View* composeBtn,
                       const core::SettingsStore* settings,
                       bool* showSplits)
     {
@@ -58,6 +59,7 @@ public:
         m_folderLabel = folderLabel;
         m_selectBtn = selectBtn;
         m_searchBtn = searchBtn;
+        m_composeBtn = composeBtn;
         m_settings = settings;
         m_showSplits = showSplits;
     }
@@ -82,6 +84,10 @@ protected:
                 m_searchBtn->setVisible(true);
                 m_searchBtn->setGeometry({x2 - 38.0, (h - 32.0) * 0.5, 32.0, 32.0});
             }
+            if (m_composeBtn) {
+                m_composeBtn->setVisible(true);
+                m_composeBtn->setGeometry({x2 + 12.0, (h - 32.0) * 0.5, 32.0, 32.0});
+            }
         } else {
             if (m_folderLabel) {
                 m_folderLabel->setVisible(false);
@@ -91,6 +97,9 @@ protected:
             }
             if (m_searchBtn) {
                 m_searchBtn->setVisible(false);
+            }
+            if (m_composeBtn) {
+                m_composeBtn->setVisible(false);
             }
         }
     }
@@ -134,6 +143,7 @@ private:
     cutefish::ui::Label* m_folderLabel = nullptr;
     cutefish::ui::View* m_selectBtn = nullptr;
     cutefish::ui::View* m_searchBtn = nullptr;
+    cutefish::ui::View* m_composeBtn = nullptr;
     const core::SettingsStore* m_settings = nullptr;
     bool* m_showSplits = nullptr;
 };
@@ -403,7 +413,7 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
     m_messageViewPane = m_splitRow->addChild<MessageViewPane>(m_state);
     m_messageViewPane->setLayoutHints({.fillWidth = true, .fillHeight = true});
 
-    headerContent->setPaneViews(header, m_folderSidebar, m_threadListPane, m_headerFolderLabel, m_selectBtn, m_searchBtn, &m_settings, &m_hasAccounts);
+    headerContent->setPaneViews(header, m_folderSidebar, m_threadListPane, m_headerFolderLabel, m_selectBtn, m_searchBtn, m_composeBtn, &m_settings, &m_hasAccounts);
 
     m_window.setContentView(std::move(root));
     setupMainMenu();
