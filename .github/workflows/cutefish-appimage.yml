@@ -61,6 +61,10 @@ jobs:
           # Ubuntu 24.04 ships libjxl 0.7, whose ICC profile functions take JxlPixelFormat* as arg 2
           sed -i 's/JxlDecoderGetICCProfileSize(decoder.get(), JXL_COLOR_PROFILE_TARGET_DATA/JxlDecoderGetICCProfileSize(decoder.get(), nullptr, JXL_COLOR_PROFILE_TARGET_DATA/' src/ui/image_decoder.cpp
           sed -i 's/JxlDecoderGetColorAsICCProfile(decoder.get(), JXL_COLOR_PROFILE_TARGET_DATA/JxlDecoderGetColorAsICCProfile(decoder.get(), nullptr, JXL_COLOR_PROFILE_TARGET_DATA/' src/ui/image_decoder.cpp
+          sed -i 's/JxlDecoderGetICCProfileSize(const JxlDecoder\* dec, JxlColorProfileTarget target, size_t\* size)/JxlDecoderGetICCProfileSize(const JxlDecoder* dec, const JxlPixelFormat* unused_format, JxlColorProfileTarget target, size_t* size)/' src/ui/jxl_library.cpp
+          sed -i 's/real(dec, target, size)/real(dec, unused_format, target, size)/' src/ui/jxl_library.cpp
+          sed -i 's/JxlDecoderGetColorAsICCProfile(const JxlDecoder\* dec, JxlColorProfileTarget target,/JxlDecoderGetColorAsICCProfile(const JxlDecoder* dec, const JxlPixelFormat* unused_format, JxlColorProfileTarget target,/' src/ui/jxl_library.cpp
+          sed -i 's/real(dec, target, icc_profile, size)/real(dec, unused_format, target, icc_profile, size)/' src/ui/jxl_library.cpp
           ./scripts/fetch-skia.sh
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build
