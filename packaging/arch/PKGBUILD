@@ -1,0 +1,49 @@
+# Maintainer: Pelliper Contributors
+pkgname=pelliper
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Independent Qt/Kirigami email client backed by pelliper-daemon"
+arch=('x86_64')
+url="https://github.com/kumararajakt/pelliper"
+license=('GPL-3.0-or-later')
+depends=(
+    'qt6-base'
+    'qt6-declarative'
+    'qt6-webengine'
+    'kirigami'
+    'ki18n'
+    'kcoreaddons'
+    'kiconthemes'
+    'knotifications'
+    'qqc2-desktop-style'
+    'kdbusaddons'
+    'openssl'
+    'ca-certificates'
+    'hicolor-icon-theme'
+)
+makedepends=(
+    'cmake'
+    'ninja'
+    'extra-cmake-modules'
+    'rust'
+)
+
+build() {
+    local repo_root
+    repo_root="${PELLIPER_SRC_DIR:-$(realpath "${startdir}/../..")}"
+
+    cmake -B "${srcdir}/build" -S "${repo_root}" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build "${srcdir}/build"
+
+    cargo build --release \
+        --manifest-path "${repo_root}/daemon/Cargo.toml" \
+        --target-dir "${srcdir}/daemon-target"
+}
+
+package() {
+    DESTDIR="${pkgdir}" cmake --install "${srcdir}/build"
+    install -Dm755 "${srcdir}/daemon-target/release/pelliper-daemon" \
+        "${pkgdir}/usr/bin/pelliper-daemon"
+}

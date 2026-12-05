@@ -1,0 +1,67 @@
+name: Build Arch Linux Package
+
+on:
+  push:
+    tags:
+      - '*'
+  workflow_dispatch:
+
+jobs:
+  archlinux:
+    name: Build Arch Linux Package (x86_64)
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:base-devel
+
+    steps:
+      - name: Initialize pacman and install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            git \
+            cmake \
+            ninja \
+            extra-cmake-modules \
+            rust \
+            qt6-base \
+            qt6-declarative \
+            qt6-webengine \
+            kirigami \
+            ki18n \
+            kcoreaddons \
+            kiconthemes \
+            knotifications \
+            qqc2-desktop-style \
+            kdbusaddons \
+            openssl \
+            ca-certificates \
+            hicolor-icon-theme
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up non-root builder user
+        run: |
+          id -u builder >/dev/null 2>&1 || useradd -m builder
+          mkdir -p /tmp/arch-pkg
+          chown -R builder:builder /tmp/arch-pkg packaging/arch
+
+      - name: Build Arch Linux package
+        env:
+          PELLIPER_SRC_DIR: ${{ github.workspace }}
+          PELLIPER_GOOGLE_CLIENT_ID: ${{ secrets.PELLIPER_GOOGLE_CLIENT_ID }}
+          PELLIPER_GOOGLE_CLIENT_SECRET: ${{ secrets.PELLIPER_GOOGLE_CLIENT_SECRET }}
+          PKGDEST: /tmp/arch-pkg
+          BUILDDIR: /tmp/arch-build
+        run: |
+          mkdir -p "$BUILDDIR"
+          chown -R builder:builder "$BUILDDIR"
+          su builder -s /bin/bash -c "cd '${{ github.workspace }}/packaging/arch' && makepkg -f --noconfirm"
+
+      - name: Upload Arch Linux package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pelliper-archlinux-x86_64
+          path: /tmp/arch-pkg/*.pkg.tar.zst
+          if-no-files-found: error
