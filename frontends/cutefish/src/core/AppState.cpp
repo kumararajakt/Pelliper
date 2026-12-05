@@ -147,6 +147,93 @@ void AppState::openMessage(int64_t accountId, int64_t messageId)
     });
 }
 
+void AppState::searchMessages(const std::string& query)
+{
+    if (query.empty()) {
+        if (m_activeFolderId > 0) {
+            loadMessages(m_activeFolderId);
+        }
+        return;
+    }
+
+    JsonValue params = JsonValue::object({
+        {"query", JsonValue(query)},
+        {"limit", JsonValue(100)},
+        {"server_search", JsonValue(false)},
+    });
+    if (m_activeFolderId > 0) {
+        params.insert("folder_id", JsonValue(m_activeFolderId));
+    }
+
+    m_client.sendRequest("message.search", std::move(params), [this](const JsonValue& result, const JsonValue& error) {
+        if (!error.isNull() || !result.isObject()) {
+            return;
+        }
+        m_messages.clear();
+        for (const auto& entry : result["messages"].toArray()) {
+            m_messages.push_back(parseSummary(entry));
+        }
+        if (onMessagesChanged) {
+            onMessagesChanged();
+        }
+    });
+}
+
+void AppState::setMessageFlags(int64_t accountId, int64_t messageId, const std::string& flag, bool value)
+{
+    JsonValue params = JsonValue::object({
+        {"account_id", JsonValue(accountId)},
+        {"message_id", JsonValue(messageId)},
+        {flag, JsonValue(value)},
+    });
+    m_client.sendRequest("message.set_flags", std::move(params));
+
+    for (auto& msg : m_messages) {
+        if (msg.id == messageId) {
+            if (flag == "is_read") {
+                msg.isRead = value;
+            } else if (flag == "is_starred") {
+                msg.isStarred = value;
+            }
+        }
+    }
+    if (m_activeMessage.summary.id == messageId) {
+        if (flag == "is_read") {
+            m_activeMessage.summary.isRead = value;
+        } else if (flag == "is_starred") {
+            m_activeMessage.summary.isStarred = value;
+        }
+        if (onActiveMessageChanged) {
+            onActiveMessageChanged();
+        }
+    }
+    if (onMessagesChanged) {
+        onMessagesChanged();
+    }
+}
+
+void AppState::deleteMessage(int64_t accountId, int64_t messageId)
+{
+    JsonValue params = JsonValue::object({
+        {"account_id", JsonValue(accountId)},
+        {"message_id", JsonValue(messageId)},
+    });
+    m_client.sendRequest("message.delete", std::move(params));
+
+    std::erase_if(m_messages, [messageId](const MessageSummary& msg) {
+        return msg.id == messageId;
+    });
+    if (m_activeMessage.summary.id == messageId) {
+        m_activeMessage = MessageDetail{};
+        if (onActiveMessageChanged) {
+            onActiveMessageChanged();
+        }
+    }
+    if (onMessagesChanged) {
+        onMessagesChanged();
+    }
+}
+
 void AppState::handleNotification(std::string_view method, const JsonValue& params)
 {
     if (method == "sync.state_changed") {

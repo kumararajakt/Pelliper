@@ -74,6 +74,9 @@ public:
     void refreshFolders();
     void loadMessages(int64_t folderId, int limit = 50, int offset = 0);
     void openMessage(int64_t accountId, int64_t messageId);
+    void searchMessages(const std::string& query);
+    void setMessageFlags(int64_t accountId, int64_t messageId, const std::string& flag, bool value);
+    void deleteMessage(int64_t accountId, int64_t messageId);
 
     const std::vector<AccountInfo>& accounts() const { return m_accounts; }
     const std::vector<FolderInfo>& folders() const { return m_folders; }

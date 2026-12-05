@@ -1,6 +1,7 @@
 #include "core/AppState.h"
 #include "core/SettingsStore.h"
 #include "core/UnixSocketClient.h"
+#include "ui/MainWindow.h"
 
 #include <base/event_loop.h>
 #include <ui/application.h>
@@ -92,20 +93,37 @@ int runIpcVerification()
 
 int main(int argc, char** argv)
 {
+    bool headlessUiTest = false;
     for (int i = 1; i < argc; ++i) {
         if (std::string_view(argv[i]) == "--verify-ipc") {
             return runIpcVerification();
         }
+        if (std::string_view(argv[i]) == "--verify-ui-headless") {
+            headlessUiTest = true;
+        }
     }
 
-    cutefish::ui::Application app(argc, argv);
+    const auto platform = headlessUiTest
+        ? cutefish::ui::Application::Platform::Headless
+        : cutefish::ui::Application::Platform::Wayland;
+
+    cutefish::ui::Application app(argc, argv, platform);
     app.setApplicationId("com.pelliper.PelliperCutefish");
 
     pelliper::core::SettingsStore settings;
     pelliper::core::UnixSocketClient client(&app.loop());
     pelliper::core::AppState state(client, settings);
 
+    pelliper::ui::MainWindow window(client, state, settings);
+    window.show();
     client.connectToDaemon();
-    // Phase 6 will construct MainWindow here using `state` and `settings`.
+
+    if (headlessUiTest) {
+        app.loop().startTimer(std::chrono::milliseconds(100), false, [&]() {
+            std::cout << "[verify-ui-headless] PASS: MainWindow constructed and shown\n";
+            app.loop().quit(0);
+        });
+    }
+
     return app.loop().run();
 }

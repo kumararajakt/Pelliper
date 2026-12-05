@@ -23,6 +23,10 @@ target_link_libraries(pelliper-cutefish-core PUBLIC
 
 add_executable(pelliper-cutefish
     src/main.cpp
+    src/ui/FolderSidebar.cpp
+    src/ui/ThreadListPane.cpp
+    src/ui/MessageViewPane.cpp
+    src/ui/MainWindow.cpp
 )
 
 target_link_libraries(pelliper-cutefish PRIVATE
