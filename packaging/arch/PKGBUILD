@@ -37,8 +37,15 @@ build() {
         -DCMAKE_INSTALL_PREFIX=/usr
     cmake --build "${srcdir}/build"
 
+    rm -rf "${srcdir}/daemon"
+    mkdir -p "${srcdir}/daemon"
+    cp -a "${repo_root}/daemon/Cargo.toml" "${repo_root}/daemon/src" "${srcdir}/daemon/"
+    if [[ -f "${repo_root}/daemon/Cargo.lock" ]]; then
+        cp -a "${repo_root}/daemon/Cargo.lock" "${srcdir}/daemon/"
+    fi
+
     cargo build --release \
-        --manifest-path "${repo_root}/daemon/Cargo.toml" \
+        --manifest-path "${srcdir}/daemon/Cargo.toml" \
         --target-dir "${srcdir}/daemon-target"
 }
 
