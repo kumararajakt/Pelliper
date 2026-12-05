@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.20)
+project(pelliper-cutefish VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(CutefishToolkit REQUIRED)
+
+add_library(pelliper-cutefish-core STATIC
+    src/core/UnixSocketClient.cpp
+    src/core/SettingsStore.cpp
+    src/core/AppState.cpp
+)
+
+target_include_directories(pelliper-cutefish-core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(pelliper-cutefish-core PUBLIC
+    Cutefish::ToolkitBase
+)
+
+add_executable(pelliper-cutefish
+    src/main.cpp
+)
+
+target_link_libraries(pelliper-cutefish PRIVATE
+    pelliper-cutefish-core
+    Cutefish::Toolkit
+)

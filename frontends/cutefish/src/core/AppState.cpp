@@ -1,0 +1,212 @@
+#include "core/AppState.h"
+
+namespace pelliper::core {
+
+using JsonValue = cutefish::base::json::Value;
+
+namespace {
+
+MessageSummary parseSummary(const JsonValue& obj)
+{
+    MessageSummary item;
+    item.id = obj["id"].toInt(obj["message_id"].toInt());
+    item.accountId = obj["account_id"].toInt();
+    item.folderId = obj["folder_id"].toInt();
+    item.subject = obj["subject"].toString("(No Subject)");
+    item.fromName = obj["from_name"].toString();
+    item.fromAddr = obj["from_addr"].toString();
+    item.snippet = obj["snippet"].toString();
+    item.dateTs = obj["date_ts"].toInt();
+    item.isRead = obj["is_read"].toBool();
+    item.isStarred = obj["is_starred"].toBool();
+    item.bodySynced = obj["body_synced"].toBool();
+    return item;
+}
+
+} // namespace
+
+AppState::AppState(UnixSocketClient& client, SettingsStore& settings)
+    : m_client(client)
+    , m_settings(settings)
+{
+    m_client.onConnectionChanged = [this](bool connected) {
+        if (connected) {
+            m_client.sendRequest("daemon.status");
+            refreshAccounts();
+            refreshFolders();
+        }
+    };
+
+    m_client.onNotification = [this](std::string_view method, const JsonValue& params) {
+        handleNotification(method, params);
+    };
+}
+
+void AppState::refreshAccounts()
+{
+    m_client.sendRequest("account.list", JsonValue::object(), [this](const JsonValue& result, const JsonValue& error) {
+        if (!error.isNull() || !result.isObject()) {
+            return;
+        }
+        m_accounts.clear();
+        for (const auto& entry : result["accounts"].toArray()) {
+            AccountInfo acc;
+            acc.id = entry["id"].toInt();
+            acc.email = entry["email"].toString();
+            acc.displayName = entry["display_name"].toString();
+            acc.enabled = entry["enabled"].toBool(true);
+            m_accounts.push_back(std::move(acc));
+        }
+        if (onAccountsChanged) {
+            onAccountsChanged();
+        }
+    });
+}
+
+void AppState::refreshFolders()
+{
+    m_client.sendRequest("folder.list", JsonValue::object(), [this](const JsonValue& result, const JsonValue& error) {
+        if (!error.isNull() || !result.isObject()) {
+            return;
+        }
+        m_folders.clear();
+        for (const auto& entry : result["folders"].toArray()) {
+            FolderInfo folder;
+            folder.id = entry["id"].toInt();
+            folder.accountId = entry["account_id"].toInt();
+            folder.name = entry["name"].toString();
+            folder.fullPath = entry["full_path"].toString();
+            folder.role = entry["role"].toString(entry["special_use"].toString());
+            folder.unreadCount = static_cast<int>(entry["unread_count"].toInt());
+            folder.totalCount = static_cast<int>(entry["total_count"].toInt());
+            m_folders.push_back(std::move(folder));
+        }
+        if (onFoldersChanged) {
+            onFoldersChanged();
+        }
+    });
+}
+
+void AppState::loadMessages(int64_t folderId, int limit, int offset)
+{
+    m_activeFolderId = folderId;
+    JsonValue params = JsonValue::object({
+        {"folder_id", JsonValue(folderId)},
+        {"limit", JsonValue(limit)},
+        {"offset", JsonValue(offset)},
+    });
+
+    m_client.sendRequest("message.list", std::move(params), [this, offset](const JsonValue& result, const JsonValue& error) {
+        if (!error.isNull() || !result.isObject()) {
+            return;
+        }
+        if (offset == 0) {
+            m_messages.clear();
+        }
+        for (const auto& entry : result["messages"].toArray()) {
+            m_messages.push_back(parseSummary(entry));
+        }
+        if (onMessagesChanged) {
+            onMessagesChanged();
+        }
+    });
+}
+
+void AppState::openMessage(int64_t accountId, int64_t messageId)
+{
+    JsonValue params = JsonValue::object({
+        {"account_id", JsonValue(accountId)},
+        {"message_id", JsonValue(messageId)},
+    });
+
+    m_client.sendRequest("message.get", std::move(params), [this](const JsonValue& result, const JsonValue& error) {
+        if (!error.isNull() || !result.isObject()) {
+            return;
+        }
+        const JsonValue& msg = result.contains("message") ? result["message"] : result;
+        m_activeMessage = MessageDetail{};
+        m_activeMessage.summary = parseSummary(msg);
+        m_activeMessage.to = msg["to"].toString();
+        m_activeMessage.cc = msg["cc"].toString();
+        m_activeMessage.textPlain = msg["text_plain"].toString();
+        m_activeMessage.textHtml = msg["text_html"].toString();
+
+        for (const auto& att : msg["attachments"].toArray()) {
+            AttachmentInfo info;
+            info.id = att["id"].toInt();
+            info.filename = att["filename"].toString();
+            info.mimeType = att["mime_type"].toString();
+            info.size = att["size"].toInt();
+            info.contentId = att["content_id"].toString();
+            m_activeMessage.attachments.push_back(std::move(info));
+        }
+
+        if (onActiveMessageChanged) {
+            onActiveMessageChanged();
+        }
+    });
+}
+
+void AppState::handleNotification(std::string_view method, const JsonValue& params)
+{
+    if (method == "sync.state_changed") {
+        const int64_t accountId = params["account_id"].toInt();
+        const std::string state = params["state"].toString();
+        const std::string detail = params["detail"].toString();
+        for (auto& acc : m_accounts) {
+            if (acc.id == accountId) {
+                acc.syncState = state;
+                acc.syncDetail = detail;
+            }
+        }
+        if (onAccountsChanged) {
+            onAccountsChanged();
+        }
+        return;
+    }
+
+    if (method == "folder.updated") {
+        const int64_t folderId = params["folder_id"].toInt();
+        const int unread = static_cast<int>(params["unread_count"].toInt());
+        const int total = static_cast<int>(params["total_count"].toInt());
+        for (auto& folder : m_folders) {
+            if (folder.id == folderId) {
+                folder.unreadCount = unread;
+                folder.totalCount = total;
+            }
+        }
+        if (onFoldersChanged) {
+            onFoldersChanged();
+        }
+        return;
+    }
+
+    if (method == "message.new") {
+        const int64_t folderId = params["folder_id"].toInt();
+        if (folderId == m_activeFolderId) {
+            for (const auto& entry : params["summaries"].toArray()) {
+                m_messages.insert(m_messages.begin(), parseSummary(entry));
+            }
+            if (onMessagesChanged) {
+                onMessagesChanged();
+            }
+        }
+        return;
+    }
+
+    if (method == "message.body_ready") {
+        const int64_t msgId = params["message_id"].toInt();
+        const std::string snippet = params["snippet"].toString();
+        for (auto& msg : m_messages) {
+            if (msg.id == msgId) {
+                msg.snippet = snippet;
+                msg.bodySynced = true;
+            }
+        }
+        if (onMessagesChanged) {
+            onMessagesChanged();
+        }
+    }
+}
+
+} // namespace pelliper::core

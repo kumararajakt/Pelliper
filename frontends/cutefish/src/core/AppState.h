@@ -1,0 +1,101 @@
+#pragma once
+
+#include "core/SettingsStore.h"
+#include "core/UnixSocketClient.h"
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace pelliper::core {
+
+struct AccountInfo
+{
+    int64_t id = 0;
+    std::string email;
+    std::string displayName;
+    std::string syncState = "idle";
+    std::string syncDetail;
+    bool enabled = true;
+};
+
+struct FolderInfo
+{
+    int64_t id = 0;
+    int64_t accountId = 0;
+    std::string name;
+    std::string fullPath;
+    std::string role;
+    int unreadCount = 0;
+    int totalCount = 0;
+};
+
+struct MessageSummary
+{
+    int64_t id = 0;
+    int64_t accountId = 0;
+    int64_t folderId = 0;
+    std::string subject;
+    std::string fromName;
+    std::string fromAddr;
+    std::string snippet;
+    int64_t dateTs = 0;
+    bool isRead = false;
+    bool isStarred = false;
+    bool bodySynced = false;
+};
+
+struct AttachmentInfo
+{
+    int64_t id = 0;
+    std::string filename;
+    std::string mimeType;
+    int64_t size = 0;
+    std::string contentId;
+};
+
+struct MessageDetail
+{
+    MessageSummary summary;
+    std::string to;
+    std::string cc;
+    std::string textPlain;
+    std::string textHtml;
+    std::vector<AttachmentInfo> attachments;
+};
+
+class AppState
+{
+public:
+    explicit AppState(UnixSocketClient& client, SettingsStore& settings);
+
+    void refreshAccounts();
+    void refreshFolders();
+    void loadMessages(int64_t folderId, int limit = 50, int offset = 0);
+    void openMessage(int64_t accountId, int64_t messageId);
+
+    const std::vector<AccountInfo>& accounts() const { return m_accounts; }
+    const std::vector<FolderInfo>& folders() const { return m_folders; }
+    const std::vector<MessageSummary>& messages() const { return m_messages; }
+    const MessageDetail& activeMessage() const { return m_activeMessage; }
+
+    std::function<void()> onAccountsChanged;
+    std::function<void()> onFoldersChanged;
+    std::function<void()> onMessagesChanged;
+    std::function<void()> onActiveMessageChanged;
+
+private:
+    void handleNotification(std::string_view method, const cutefish::base::json::Value& params);
+
+    UnixSocketClient& m_client;
+    SettingsStore& m_settings;
+
+    std::vector<AccountInfo> m_accounts;
+    std::vector<FolderInfo> m_folders;
+    std::vector<MessageSummary> m_messages;
+    MessageDetail m_activeMessage;
+    int64_t m_activeFolderId = 0;
+};
+
+} // namespace pelliper::core
