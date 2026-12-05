@@ -3,10 +3,44 @@
 #include <base/event_loop.h>
 #include <ui/color_id.h>
 #include <ui/dialog_window.h>
+#include <ui/icon.h>
 #include <ui/sidebar_divider.h>
 #include <ui/window_header.h>
 
 namespace pelliper::ui {
+
+namespace {
+
+class TrayItemView : public cutefish::ui::Row
+{
+public:
+    explicit TrayItemView(cutefish::ui::Icon* icon, cutefish::ui::Label* label)
+        : m_icon(icon)
+        , m_label(label)
+    {
+        setSpacing(4);
+        setMargins({6, 0, 6, 0});
+        addChild(std::unique_ptr<cutefish::ui::View>(m_icon));
+        addChild(std::unique_ptr<cutefish::ui::View>(m_label));
+    }
+
+    bool acceptsPointer() const override { return true; }
+    std::function<void(bool secondary)> onPressed;
+
+protected:
+    void pointerPress(const cutefish::ui::PointerEvent& event) override
+    {
+        if (onPressed) {
+            onPressed(event.button == cutefish::ui::MouseButton::Right);
+        }
+    }
+
+private:
+    cutefish::ui::Icon* m_icon = nullptr;
+    cutefish::ui::Label* m_label = nullptr;
+};
+
+} // namespace
 
 MainWindow::MainWindow(core::UnixSocketClient& client,
                        core::AppState& state,
@@ -133,6 +167,7 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
 
     m_window.setContentView(std::move(root));
     setupMainMenu();
+    setupStatusItem();
     updateAccountViewState();
 
     // Wire callbacks
@@ -157,6 +192,7 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
 
     m_state.onFoldersChanged = [this]() {
         m_folderSidebar->reload();
+        updateTrayUnreadCount();
     };
 
     m_state.onMessagesChanged = [this]() {
@@ -235,6 +271,98 @@ void MainWindow::setupMainMenu()
     m_window.setMainMenu(m_mainMenu.get());
 }
 
+void MainWindow::setupStatusItem()
+{
+    if (!cutefish::ui::StatusItem::isSupported()) {
+        return;
+    }
+
+    cutefish::ui::Icon::registerGlyph(
+        "pelliper-mail",
+        R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-9zm1.2.2L8 7.3l4.8-3.6H3.2zm-.2 1.4v7.4c0 .3.2.5.5.5h9c.3 0 .5-.2.5-.5V5.1L8.4 8.55a.7.7 0 0 1-.8 0L3 5.1z"/></svg>)");
+
+    m_trayMenu = std::make_unique<cutefish::ui::Menu>();
+    m_trayMenu->addItem("Open Pelliper", [this]() {
+        m_window.show();
+    });
+    m_trayNewMsgIndex = m_trayMenu->addItem("New Message…", [this]() {
+        m_window.show();
+        openComposer();
+    });
+    m_trayMenu->addSeparator();
+    m_trayMenu->addItem("Quit", []() {
+        if (auto* loop = cutefish::base::EventLoop::current()) {
+            loop->quit(0);
+        }
+    });
+
+    m_statusItem = std::make_unique<cutefish::ui::StatusItem>();
+    m_statusItem->setIdentifier("com.pelliper.PelliperCutefish");
+
+    auto* icon = new cutefish::ui::Icon("pelliper-mail", 16);
+    icon->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+
+    m_trayUnreadLabel = new cutefish::ui::Label();
+    m_trayUnreadLabel->setFontSize(12);
+    m_trayUnreadLabel->setWeight(600);
+    m_trayUnreadLabel->setVisible(false);
+    m_trayUnreadLabel->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+
+    auto trayView = std::make_unique<TrayItemView>(icon, m_trayUnreadLabel);
+    auto* trayViewPtr = trayView.get();
+
+    auto updateColors = [this, icon]() {
+        if (!m_statusItem) {
+            return;
+        }
+        const auto fg = m_statusItem->foregroundColor();
+        icon->setColor(cutefish::ui::ColorRecipe(fg));
+        if (m_trayUnreadLabel) {
+            m_trayUnreadLabel->setColor(cutefish::ui::ColorRecipe(fg));
+        }
+    };
+    updateColors();
+
+    m_statusItem->onAppearanceChanged = updateColors;
+    trayViewPtr->onPressed = [this](bool secondary) {
+        if (secondary) {
+            m_trayMenu->popupAt(&m_statusItem->window(), {0, m_statusItem->height()});
+        } else {
+            m_window.show();
+        }
+    };
+
+    m_statusItem->setContentView(std::move(trayView));
+    m_statusItem->setWidth(28);
+    m_statusItem->show();
+
+    m_window.onCloseRequested = [this]() {
+        m_window.minimize();
+    };
+}
+
+void MainWindow::updateTrayUnreadCount()
+{
+    if (!m_statusItem || !m_trayUnreadLabel) {
+        return;
+    }
+    int inboxUnread = 0;
+    for (const auto& folder : m_state.folders()) {
+        if (folder.role == "inbox") {
+            inboxUnread += folder.unreadCount;
+        }
+    }
+    if (inboxUnread > 0) {
+        const std::string text = std::to_string(inboxUnread);
+        m_trayUnreadLabel->setText(text);
+        m_trayUnreadLabel->setVisible(true);
+        m_statusItem->setWidth(32.0 + text.size() * 7.5);
+    } else {
+        m_trayUnreadLabel->setVisible(false);
+        m_statusItem->setWidth(28);
+    }
+}
+
 void MainWindow::updateAccountViewState()
 {
     const bool hasAccounts = !m_state.accounts().empty();
@@ -244,6 +372,10 @@ void MainWindow::updateAccountViewState()
     if (m_fileMenu) {
         m_fileMenu->setItemVisible(m_newMsgMenuIndex, hasAccounts);
         m_fileMenu->setItemEnabled(m_newMsgMenuIndex, hasAccounts);
+    }
+    if (m_trayMenu) {
+        m_trayMenu->setItemVisible(m_trayNewMsgIndex, hasAccounts);
+        m_trayMenu->setItemEnabled(m_trayNewMsgIndex, hasAccounts);
     }
     if (m_window.contentView()) {
         m_window.contentView()->requestLayout();
