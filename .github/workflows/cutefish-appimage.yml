@@ -1,0 +1,72 @@
+name: Build Cutefish AppImage
+
+on:
+  push:
+    tags:
+      - '*'
+  workflow_dispatch:
+
+jobs:
+  appimage-cutefish:
+    name: Build Cutefish AppImage (x86_64)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build clang pkg-config python3 git curl fuse \
+            libwayland-dev wayland-protocols libegl-dev libgles-dev libxkbcommon-dev libsystemd-dev \
+            libfontconfig-dev libfreetype-dev libharfbuzz-dev libicu-dev \
+            libpng-dev libjpeg-dev zlib1g-dev libexpat1-dev \
+            libwebp-dev libtiff-dev libheif-dev
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build and install litehtml
+        run: |
+          git clone --depth 1 --branch v0.9 https://github.com/litehtml/litehtml.git /tmp/litehtml
+          cmake -S /tmp/litehtml -B /tmp/litehtml/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DBUILD_SHARED_LIBS=ON \
+            -DLITEHTML_BUILD_TESTING=OFF
+          cmake --build /tmp/litehtml/build
+          sudo cmake --install /tmp/litehtml/build
+
+      - name: Build and install cutefish-toolkit
+        run: |
+          git clone --depth 1 https://github.com/cutefishos/cutefish-toolkit.git /tmp/cutefish-toolkit
+          cd /tmp/cutefish-toolkit
+          ./scripts/fetch-skia.sh
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build
+          sudo cmake --install build
+          sudo ldconfig
+
+      - name: Install appimagetool
+        run: |
+          curl -fsSL -o /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
+
+      - name: Build Cutefish AppImage
+        env:
+          PELLIPER_GOOGLE_CLIENT_ID: ${{ secrets.PELLIPER_GOOGLE_CLIENT_ID }}
+          PELLIPER_GOOGLE_CLIENT_SECRET: ${{ secrets.PELLIPER_GOOGLE_CLIENT_SECRET }}
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: ./packaging/cutefish/build-appimage.sh
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pelliper-Cutefish-x86_64.AppImage
+          path: Pelliper-Cutefish-x86_64.AppImage
+          if-no-files-found: error

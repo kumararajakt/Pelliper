@@ -40,3 +40,13 @@ target_link_libraries(pelliper-cutefish PRIVATE
     Cutefish::Toolkit
     litehtml
 )
+
+include(GNUInstallDirs)
+install(TARGETS pelliper-cutefish RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES ../../packaging/cutefish/com.pelliper.PelliperCutefish.desktop
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES ../../packaging/cutefish/com.pelliper.PelliperCutefish.metainfo.xml
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+install(FILES ../../packaging/com.pelliper.Pelliper.svg
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+        RENAME com.pelliper.PelliperCutefish.svg)
