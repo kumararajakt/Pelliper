@@ -30,6 +30,7 @@ find_package(KF6 REQUIRED COMPONENTS
     IconThemes
     Notifications
     QQC2DesktopStyle
+    DBusAddons
 )
 
 ecm_find_qmlmodule(org.kde.kirigami REQUIRED)

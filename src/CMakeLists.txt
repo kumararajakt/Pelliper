@@ -65,6 +65,7 @@ target_link_libraries(pelliper PRIVATE
     KF6::CoreAddons
     KF6::IconThemes
     KF6::Notifications
+    KF6::DBusAddons
 )
 
 if(Qt6WebEngineQuick_FOUND)

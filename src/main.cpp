@@ -7,6 +7,7 @@
 #include <QSystemTrayIcon>
 #include <QWindow>
 
+#include <KDBusService>
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
 
@@ -42,6 +43,8 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(QStringLiteral("pelliper"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QGuiApplication::setDesktopFileName(QStringLiteral("com.pelliper.Pelliper"));
+
+    KDBusService dbusService(KDBusService::Unique);
 
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
@@ -102,6 +105,9 @@ int main(int argc, char *argv[])
     };
 
     QObject::connect(&notificationService, &NotificationService::openWindowRequested, &app, showMainWindow);
+    QObject::connect(&dbusService, &KDBusService::activateRequested, &app, [showMainWindow](const QStringList &, const QString &) {
+        showMainWindow();
+    });
 
     // Always-enabled System Tray Icon
     if (QSystemTrayIcon::isSystemTrayAvailable()) {
