@@ -4,6 +4,7 @@
   "runtime-version": "24.08",
   "sdk": "org.freedesktop.Sdk",
   "sdk-extensions": [
+    "org.freedesktop.Sdk.Extension.llvm18",
     "org.freedesktop.Sdk.Extension.rust-stable"
   ],
   "command": "pelliper-cutefish",
@@ -17,7 +18,7 @@
     "--talk-name=org.freedesktop.portal.FileChooser"
   ],
   "build-options": {
-    "append-path": "/usr/lib/sdk/rust-stable/bin"
+    "append-path": "/usr/lib/sdk/llvm18/bin:/usr/lib/sdk/rust-stable/bin"
   },
   "modules": [
     {
@@ -31,7 +32,7 @@
         {
           "type": "git",
           "url": "https://github.com/litehtml/litehtml.git",
-          "tag": "v0.9"
+          "branch": "master"
         }
       ]
     },

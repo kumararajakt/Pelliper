@@ -25,7 +25,7 @@ jobs:
             libffi-dev libexpat1-dev libegl-dev libgles-dev libxkbcommon-dev libsystemd-dev \
             libfontconfig-dev libfreetype-dev libharfbuzz-dev libicu-dev \
             libpng-dev libjpeg-dev zlib1g-dev \
-            libwebp-dev libtiff-dev libheif-dev
+            libwebp-dev libtiff-dev libheif-dev libjxl-dev
 
       - name: Build and install wayland >= 1.23 and wayland-protocols >= 1.39
         run: |
@@ -45,7 +45,7 @@ jobs:
 
       - name: Build and install litehtml
         run: |
-          git clone --depth 1 --branch v0.9 https://github.com/litehtml/litehtml.git /tmp/litehtml
+          git clone --depth 1 https://github.com/litehtml/litehtml.git /tmp/litehtml
           cmake -S /tmp/litehtml -B /tmp/litehtml/build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr \

@@ -44,18 +44,8 @@ jobs:
             openssl \
             ca-certificates \
             hicolor-icon-theme \
-            curl
-
-      - name: Build and install litehtml
-        run: |
-          git clone --depth 1 --branch v0.9 https://github.com/litehtml/litehtml.git /tmp/litehtml
-          cmake -S /tmp/litehtml -B /tmp/litehtml/build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=/usr \
-            -DBUILD_SHARED_LIBS=ON \
-            -DLITEHTML_BUILD_TESTING=OFF
-          cmake --build /tmp/litehtml/build
-          cmake --install /tmp/litehtml/build
+            curl \
+            litehtml
 
       - name: Build and install cutefish-toolkit
         run: |
