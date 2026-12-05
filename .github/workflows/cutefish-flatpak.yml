@@ -41,6 +41,11 @@ jobs:
             mv packaging/cutefish/com.pelliper.PelliperCutefish.json.tmp packaging/cutefish/com.pelliper.PelliperCutefish.json
           fi
 
+      - name: Prepare cutefish-toolkit with Skia source
+        run: |
+          git clone --depth 1 https://github.com/cutefishos/cutefish-toolkit.git .cutefish-toolkit-src
+          (cd .cutefish-toolkit-src && ./scripts/fetch-skia.sh)
+
       - name: Build Cutefish Flatpak bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:

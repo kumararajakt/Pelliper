@@ -43,9 +43,8 @@
       },
       "sources": [
         {
-          "type": "git",
-          "url": "https://github.com/cutefishos/cutefish-toolkit.git",
-          "branch": "main"
+          "type": "dir",
+          "path": "../../.cutefish-toolkit-src"
         }
       ]
     },
@@ -68,6 +67,7 @@
           "skip": [
             "build",
             "build-cutefish",
+            ".cutefish-toolkit-src",
             "daemon/target",
             ".git",
             ".flatpak-builder",
@@ -89,6 +89,7 @@
           "skip": [
             "build",
             "build-cutefish",
+            ".cutefish-toolkit-src",
             "daemon/target",
             ".git",
             ".flatpak-builder",

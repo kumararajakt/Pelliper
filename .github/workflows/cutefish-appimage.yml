@@ -21,11 +21,24 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            cmake ninja-build clang pkg-config python3 git curl fuse \
-            libwayland-dev wayland-protocols libegl-dev libgles-dev libxkbcommon-dev libsystemd-dev \
+            cmake ninja-build meson clang pkg-config python3 git curl fuse libxml2-dev \
+            libffi-dev libexpat1-dev libegl-dev libgles-dev libxkbcommon-dev libsystemd-dev \
             libfontconfig-dev libfreetype-dev libharfbuzz-dev libicu-dev \
-            libpng-dev libjpeg-dev zlib1g-dev libexpat1-dev \
+            libpng-dev libjpeg-dev zlib1g-dev \
             libwebp-dev libtiff-dev libheif-dev
+
+      - name: Build and install wayland >= 1.23 and wayland-protocols >= 1.39
+        run: |
+          git clone --depth 1 --branch 1.23.1 https://gitlab.freedesktop.org/wayland/wayland.git /tmp/wayland
+          meson setup /tmp/wayland/build /tmp/wayland --prefix=/usr -Ddocumentation=false -Dtests=false
+          ninja -C /tmp/wayland/build
+          sudo ninja -C /tmp/wayland/build install
+
+          git clone --depth 1 --branch 1.41 https://gitlab.freedesktop.org/wayland/wayland-protocols.git /tmp/wayland-protocols
+          meson setup /tmp/wayland-protocols/build /tmp/wayland-protocols --prefix=/usr -Dtests=false
+          ninja -C /tmp/wayland-protocols/build
+          sudo ninja -C /tmp/wayland-protocols/build install
+          sudo ldconfig
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
