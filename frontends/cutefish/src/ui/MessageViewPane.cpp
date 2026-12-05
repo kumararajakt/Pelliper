@@ -5,11 +5,53 @@
 #include <ui/color_provider.h>
 #include <ui/painter.h>
 
+#include <ctime>
 #include <filesystem>
 
 namespace pelliper::ui {
 
 namespace {
+
+std::string formatHeaderTime(int64_t epochSecs)
+{
+    if (epochSecs <= 0) {
+        return {};
+    }
+    const std::time_t t = static_cast<std::time_t>(epochSecs);
+    const std::time_t now = std::time(nullptr);
+    std::tm tmMsg{};
+    std::tm tmNow{};
+    if (!localtime_r(&t, &tmMsg) || !localtime_r(&now, &tmNow)) {
+        return {};
+    }
+    const bool isToday = (tmMsg.tm_year == tmNow.tm_year && tmMsg.tm_yday == tmNow.tm_yday);
+    char buf[32];
+    if (isToday) {
+        if (std::strftime(buf, sizeof(buf), "%I:%M %p", &tmMsg) == 0) {
+            return {};
+        }
+        return (buf[0] == '0') ? std::string(buf + 1) : std::string(buf);
+    }
+    if (std::strftime(buf, sizeof(buf), "%b %d, %I:%M %p", &tmMsg) == 0) {
+        return {};
+    }
+    return std::string(buf);
+}
+
+class MessageHeaderBox : public cutefish::ui::Row
+{
+public:
+    MessageHeaderBox() = default;
+
+protected:
+    void paint(cutefish::ui::Painter& painter) override
+    {
+        cutefish::ui::Row::paint(painter);
+        const auto& colors = cutefish::ui::ColorProvider::current();
+        const cutefish::ui::RectF r = localRect();
+        painter.fillRect({16, r.height - 1, r.width - 32, 1}, colors.get(cutefish::ui::ColorId::Separator));
+    }
+};
 
 class ThreadCardHeader : public cutefish::ui::Row
 {
@@ -140,23 +182,51 @@ MessageViewPane::MessageViewPane(core::AppState& state)
     m_emptyLabel->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
     m_emptyBox->addStretch(1);
 
-    m_headerBox = addChild<cutefish::ui::Column>();
-    m_headerBox->setSpacing(6);
-    m_headerBox->setMargins({16, 14, 16, 12});
+    m_headerBox = addChild<MessageHeaderBox>();
+    m_headerBox->setSpacing(12);
+    m_headerBox->setMargins({18, 14, 18, 14});
     m_headerBox->setLayoutHints({.fillWidth = true});
     m_headerBox->setVisible(false);
 
-    m_subjectLabel = m_headerBox->addChild<cutefish::ui::Label>();
-    m_subjectLabel->setFontSize(18);
-    m_subjectLabel->setWeight(600);
+    m_avatarView = m_headerBox->addChild<AvatarView>();
+    m_avatarView->setLayoutHints({.alignment = cutefish::ui::Alignment::Start, .margins = {0, 2, 0, 0}});
+
+    auto* infoCol = m_headerBox->addChild<cutefish::ui::Column>();
+    infoCol->setSpacing(3);
+    infoCol->setLayoutHints({.fillWidth = true});
+
+    auto* topRow = infoCol->addChild<cutefish::ui::Row>();
+    topRow->setSpacing(8);
+    topRow->setLayoutHints({.fillWidth = true});
+
+    m_senderLabel = topRow->addChild<cutefish::ui::Label>();
+    m_senderLabel->setFontSize(14);
+    m_senderLabel->setWeight(600);
+    m_senderLabel->setElide(cutefish::ui::Label::Elide::Right);
+    m_senderLabel->setLayoutHints({.fillWidth = true, .alignment = cutefish::ui::Alignment::Center});
+
+    m_folderDateLabel = topRow->addChild<cutefish::ui::Label>();
+    m_folderDateLabel->setFontSize(12);
+    m_folderDateLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
+    m_folderDateLabel->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+
+    m_subjectLabel = infoCol->addChild<cutefish::ui::Label>();
+    m_subjectLabel->setFontSize(13);
+    m_subjectLabel->setWeight(500);
     m_subjectLabel->setWrap(true);
     m_subjectLabel->setLayoutHints({.fillWidth = true});
 
-    m_metaLabel = m_headerBox->addChild<cutefish::ui::Label>();
-    m_metaLabel->setFontSize(12);
-    m_metaLabel->setWrap(true);
-    m_metaLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
-    m_metaLabel->setLayoutHints({.fillWidth = true});
+    m_toLabel = infoCol->addChild<cutefish::ui::Label>();
+    m_toLabel->setFontSize(12);
+    m_toLabel->setWrap(true);
+    m_toLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
+    m_toLabel->setLayoutHints({.fillWidth = true});
+
+    m_fromAddrLabel = infoCol->addChild<cutefish::ui::Label>();
+    m_fromAddrLabel->setFontSize(12);
+    m_fromAddrLabel->setElide(cutefish::ui::Label::Elide::Right);
+    m_fromAddrLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
+    m_fromAddrLabel->setLayoutHints({.fillWidth = true});
 
     m_bodyScroll = addChild<cutefish::ui::ScrollView>();
     m_bodyScroll->setLayoutHints({.fillWidth = true, .fillHeight = true});
@@ -281,21 +351,46 @@ void MessageViewPane::reload()
         return;
     }
 
+    const std::string& sender = detail.summary.fromName.empty() ? detail.summary.fromAddr : detail.summary.fromName;
+    const std::string displaySender = sender.empty() ? "(Unknown Sender)" : sender;
+    m_avatarView->setSender(displaySender, detail.summary.fromAddr);
+    m_senderLabel->setText(displaySender);
+
+    std::string folderName;
+    for (const auto& f : m_state.folders()) {
+        if (f.id == detail.summary.folderId) {
+            folderName = f.name.empty() ? f.fullPath : f.name;
+            break;
+        }
+    }
+    const std::string timeStr = formatHeaderTime(detail.summary.dateTs);
+    if (!folderName.empty() && !timeStr.empty()) {
+        m_folderDateLabel->setText(folderName + "   " + timeStr);
+    } else {
+        m_folderDateLabel->setText(folderName.empty() ? timeStr : folderName);
+    }
+
     m_subjectLabel->setText(detail.summary.subject);
 
-    std::string meta = "From: ";
-    if (!detail.summary.fromName.empty()) {
-        meta += detail.summary.fromName + " <" + detail.summary.fromAddr + ">";
-    } else {
-        meta += detail.summary.fromAddr;
-    }
+    std::string toText;
     if (!detail.to.empty()) {
-        meta += "\nTo: " + detail.to;
+        toText = "To: " + detail.to;
     }
     if (!detail.cc.empty()) {
-        meta += "\nCc: " + detail.cc;
+        if (!toText.empty()) {
+            toText += "   Cc: " + detail.cc;
+        } else {
+            toText = "Cc: " + detail.cc;
+        }
     }
-    m_metaLabel->setText(meta);
+    m_toLabel->setVisible(!toText.empty());
+    m_toLabel->setText(toText);
+
+    const bool showFromAddr = !detail.summary.fromAddr.empty() && !detail.summary.fromName.empty();
+    m_fromAddrLabel->setVisible(showFromAddr);
+    if (showFromAddr) {
+        m_fromAddrLabel->setText("From: " + detail.summary.fromAddr);
+    }
 
     if (detail.threadMessages.size() > 1) {
         m_htmlView->clear();

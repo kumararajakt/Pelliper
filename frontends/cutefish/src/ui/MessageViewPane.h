@@ -2,6 +2,7 @@
 
 #include "core/AppState.h"
 #include "html/HtmlCanvasView.h"
+#include "ui/AvatarView.h"
 
 #include <ui/button.h>
 #include <ui/file_chooser.h>
@@ -28,9 +29,13 @@ private:
     void rebuildThread(const core::MessageDetail& detail);
 
     core::AppState& m_state;
-    cutefish::ui::Column* m_headerBox = nullptr;
+    cutefish::ui::Row* m_headerBox = nullptr;
+    AvatarView* m_avatarView = nullptr;
+    cutefish::ui::Label* m_senderLabel = nullptr;
+    cutefish::ui::Label* m_folderDateLabel = nullptr;
     cutefish::ui::Label* m_subjectLabel = nullptr;
-    cutefish::ui::Label* m_metaLabel = nullptr;
+    cutefish::ui::Label* m_toLabel = nullptr;
+    cutefish::ui::Label* m_fromAddrLabel = nullptr;
     cutefish::ui::ScrollView* m_bodyScroll = nullptr;
     cutefish::ui::Column* m_threadBox = nullptr;
     html::HtmlCanvasView* m_htmlView = nullptr;
