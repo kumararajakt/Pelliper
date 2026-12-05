@@ -27,6 +27,7 @@ makedepends=(
     'extra-cmake-modules'
     'rust'
 )
+options=('!lto')
 
 build() {
     local repo_root
