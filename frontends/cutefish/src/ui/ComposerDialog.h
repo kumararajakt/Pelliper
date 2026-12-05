@@ -26,6 +26,8 @@ public:
     void openForward(const core::MessageDetail& original);
 
 private:
+    void ensureWindow();
+    void closeWindow();
     void resetFields();
     void showWindow();
     void updateAttachmentsLabel();

@@ -27,11 +27,15 @@ std::string formatSize(int64_t bytes)
 MessageViewPane::MessageViewPane(core::AppState& state)
     : m_state(state)
 {
-    m_emptyLabel = addChild<cutefish::ui::Label>("Select a message to read");
+    m_emptyBox = addChild<cutefish::ui::Column>();
+    m_emptyBox->setLayoutHints({.fillWidth = true, .fillHeight = true});
+    m_emptyBox->addStretch(1);
+    m_emptyLabel = m_emptyBox->addChild<cutefish::ui::Label>("Select a message to read");
     m_emptyLabel->setFontSize(14);
     m_emptyLabel->setTextAlignment(cutefish::ui::Label::TextAlignment::Center);
     m_emptyLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
-    m_emptyLabel->setLayoutHints({.fillWidth = true, .fillHeight = true, .alignment = cutefish::ui::Alignment::Center});
+    m_emptyLabel->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+    m_emptyBox->addStretch(1);
 
     m_headerBox = addChild<cutefish::ui::Column>();
     m_headerBox->setSpacing(6);
@@ -100,24 +104,6 @@ MessageViewPane::MessageViewPane(core::AppState& state)
         }
     };
 
-    m_remoteBanner = addChild<cutefish::ui::Row>();
-    m_remoteBanner->setSpacing(10);
-    m_remoteBanner->setMargins({16, 6, 16, 6});
-    m_remoteBanner->setLayoutHints({.fillWidth = true});
-    m_remoteBanner->setVisible(false);
-
-    auto* bannerText = m_remoteBanner->addChild<cutefish::ui::Label>("Remote images are blocked for privacy.");
-    bannerText->setFontSize(12);
-    bannerText->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
-    bannerText->setLayoutHints({.fillWidth = true, .alignment = cutefish::ui::Alignment::Center});
-
-    auto* loadImagesBtn = m_remoteBanner->addChild<cutefish::ui::Button>("Load remote images");
-    loadImagesBtn->onClicked = [this]() {
-        m_htmlView->setAllowRemoteImages(true);
-        m_remoteBanner->setVisible(false);
-        requestLayout();
-    };
-
     m_bodyScroll = addChild<cutefish::ui::ScrollView>();
     m_bodyScroll->setLayoutHints({.fillWidth = true, .fillHeight = true});
     m_bodyScroll->setVisible(false);
@@ -128,10 +114,6 @@ MessageViewPane::MessageViewPane(core::AppState& state)
     m_htmlView = bodyContainer->addChild<html::HtmlCanvasView>();
     m_htmlView->setLayoutHints({.fillWidth = true});
     m_htmlView->setVisible(false);
-    m_htmlView->onBlockedRemoteImagesChanged = [this](bool blocked) {
-        m_remoteBanner->setVisible(blocked);
-        requestLayout();
-    };
     m_htmlView->onFetchAttachment = [this](int64_t attachmentId,
                                            std::function<void(const std::string&)> done) {
         m_state.fetchAttachment(attachmentId,
@@ -208,12 +190,11 @@ void MessageViewPane::reload()
     const auto& detail = m_state.activeMessage();
     const bool hasMessage = detail.summary.id > 0;
 
-    m_emptyLabel->setVisible(!hasMessage);
+    m_emptyBox->setVisible(!hasMessage);
     m_headerBox->setVisible(hasMessage);
     m_bodyScroll->setVisible(hasMessage);
 
     if (!hasMessage) {
-        m_remoteBanner->setVisible(false);
         m_attachmentBar->setVisible(false);
         m_htmlView->clear();
         requestLayout();
@@ -239,7 +220,6 @@ void MessageViewPane::reload()
     m_readBtn->setText(detail.summary.isRead ? "Mark Unread" : "Mark Read");
     m_starBtn->setText(detail.summary.isStarred ? "Unstar" : "Star");
 
-    m_htmlView->setAllowRemoteImages(false);
     if (!detail.textHtml.empty()) {
         m_htmlView->setVisible(true);
         m_bodyLabel->setVisible(false);

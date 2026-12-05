@@ -25,6 +25,8 @@ public:
     std::function<void()> onSettingsChanged;
 
 private:
+    void ensureWindow();
+    void closeWindow();
     void rebuildAccounts();
 
     core::AppState& m_state;
@@ -32,7 +34,6 @@ private:
     cutefish::ui::Window* m_parent = nullptr;
     std::unique_ptr<cutefish::ui::Window> m_window;
     cutefish::ui::Switch* m_previewSwitch = nullptr;
-    cutefish::ui::Switch* m_remoteImgSwitch = nullptr;
     cutefish::ui::Column* m_accountsBox = nullptr;
 };
 

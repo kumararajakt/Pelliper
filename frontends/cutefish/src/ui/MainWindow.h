@@ -10,8 +10,11 @@
 #include "ui/SettingsDialog.h"
 #include "ui/ThreadListPane.h"
 
+#include <ui/about_dialog.h>
+#include <ui/button.h>
 #include <ui/label.h>
-#include <ui/search_field.h>
+#include <ui/layout.h>
+#include <ui/menu.h>
 #include <ui/window.h>
 
 #include <memory>
@@ -29,20 +32,37 @@ public:
     cutefish::ui::Window& window() { return m_window; }
 
 private:
+    void setupMainMenu();
+    void updateAccountViewState();
+    void openAccountSetup();
+    void openComposer();
+    void openSettings();
+    void openAbout();
+
     core::UnixSocketClient& m_client;
     core::AppState& m_state;
     core::SettingsStore& m_settings;
 
     cutefish::ui::Window m_window;
-    cutefish::ui::Label* m_statusLabel = nullptr;
-    cutefish::ui::SearchField* m_searchField = nullptr;
+    cutefish::ui::Button* m_composeBtn = nullptr;
+    cutefish::ui::Column* m_welcomePage = nullptr;
+    cutefish::ui::Row* m_splitRow = nullptr;
+
     FolderSidebar* m_folderSidebar = nullptr;
     ThreadListPane* m_threadListPane = nullptr;
     MessageViewPane* m_messageViewPane = nullptr;
 
+    std::unique_ptr<cutefish::ui::Menu> m_mainMenu;
+    cutefish::ui::Menu* m_fileMenu = nullptr;
+    size_t m_newMsgMenuIndex = 0;
+    cutefish::ui::Menu* m_folderModesMenu = nullptr;
+    size_t m_unifiedMenuIndex = 0;
+    size_t m_allFoldersMenuIndex = 0;
+
     std::unique_ptr<ComposerDialog> m_composerDialog;
     std::unique_ptr<AccountSetupDialog> m_accountSetupDialog;
     std::unique_ptr<SettingsDialog> m_settingsDialog;
+    std::unique_ptr<cutefish::ui::AboutDialog> m_aboutDialog;
 };
 
 } // namespace pelliper::ui

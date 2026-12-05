@@ -1,8 +1,8 @@
 #include "ui/MainWindow.h"
 
-#include <ui/button.h>
+#include <base/event_loop.h>
 #include <ui/color_id.h>
-#include <ui/layout.h>
+#include <ui/dialog_window.h>
 #include <ui/sidebar_divider.h>
 #include <ui/window_header.h>
 
@@ -40,84 +40,66 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
     titleLabel->setMovesWindow(true);
     titleLabel->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
 
-    m_statusLabel = headerContent->addChild<cutefish::ui::Label>(m_client.statusText());
-    m_statusLabel->setFontSize(12);
-    m_statusLabel->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
-    m_statusLabel->setMovesWindow(true);
-    m_statusLabel->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
-
     headerContent->addStretch(1);
 
-    m_searchField = headerContent->addChild<cutefish::ui::SearchField>("Search mail…");
-    m_searchField->setLayoutHints({
-        .alignment = cutefish::ui::Alignment::Center,
-        .preferredWidth = 260,
-    });
-    m_searchField->onAccepted = [this]() {
-        m_state.searchMessages(m_searchField->text(), true);
-    };
-    m_searchField->onTextEdited = [this]() {
-        if (m_searchField->text().empty()) {
-            m_state.searchMessages({}, false);
-        }
-    };
-
-    auto* composeBtn = headerContent->addChild<cutefish::ui::Button>("Compose");
-    composeBtn->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
-    composeBtn->onClicked = [this]() {
-        if (!m_composerDialog) {
-            m_composerDialog = std::make_unique<ComposerDialog>(m_state, &m_window);
-        }
-        m_composerDialog->openNew();
-    };
-
-    auto* syncBtn = headerContent->addChild<cutefish::ui::Button>("Sync");
-    syncBtn->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
-    syncBtn->onClicked = [this]() {
-        m_state.refreshAccounts();
-        m_state.refreshFolders();
-        if (m_folderSidebar && m_folderSidebar->selectedFolderId() > 0) {
-            m_state.loadMessages(m_folderSidebar->selectedFolderId());
-        }
+    m_composeBtn = headerContent->addChild<cutefish::ui::Button>("Compose");
+    m_composeBtn->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+    m_composeBtn->onClicked = [this]() {
+        openComposer();
     };
 
     auto* settingsBtn = headerContent->addChild<cutefish::ui::Button>("Settings");
     settingsBtn->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
     settingsBtn->onClicked = [this]() {
-        if (!m_settingsDialog) {
-            m_settingsDialog = std::make_unique<SettingsDialog>(m_state, m_settings, &m_window);
-            m_settingsDialog->onAddAccountRequested = [this]() {
-                if (!m_accountSetupDialog) {
-                    m_accountSetupDialog = std::make_unique<AccountSetupDialog>(m_state, &m_window);
-                }
-                m_accountSetupDialog->open();
-            };
-            m_settingsDialog->onSettingsChanged = [this]() {
-                m_threadListPane->reload();
-            };
-        }
-        m_settingsDialog->open();
+        openSettings();
     };
 
-    // 3-pane split body
-    auto* splitRow = rootPtr->addChild<cutefish::ui::Row>();
-    splitRow->setLayoutHints({.fillWidth = true, .fillHeight = true});
+    // Welcome page (shown when no accounts are configured, matching WelcomePage.qml)
+    m_welcomePage = rootPtr->addChild<cutefish::ui::Column>();
+    m_welcomePage->setSpacing(12);
+    m_welcomePage->setLayoutHints({.fillWidth = true, .fillHeight = true});
+    m_welcomePage->addStretch(1);
+
+    auto* welcomeTitle = m_welcomePage->addChild<cutefish::ui::Label>("Welcome to Pelliper");
+    welcomeTitle->setFontSize(22);
+    welcomeTitle->setWeight(600);
+    welcomeTitle->setTextAlignment(cutefish::ui::Label::TextAlignment::Center);
+    welcomeTitle->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+
+    auto* welcomeSubtitle = m_welcomePage->addChild<cutefish::ui::Label>("Add an email account to get started.");
+    welcomeSubtitle->setFontSize(13);
+    welcomeSubtitle->setColor(cutefish::ui::ColorRecipe(cutefish::ui::ColorId::DisabledText));
+    welcomeSubtitle->setTextAlignment(cutefish::ui::Label::TextAlignment::Center);
+    welcomeSubtitle->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+
+    auto* addAccountBtn = m_welcomePage->addChild<cutefish::ui::DialogButton>("Add Account", true);
+    addAccountBtn->setLayoutHints({.alignment = cutefish::ui::Alignment::Center, .margins = {0, 8, 0, 0}});
+    addAccountBtn->onClicked = [this]() {
+        openAccountSetup();
+    };
+
+    m_welcomePage->addStretch(1);
+
+    // 3-pane split body (shown when at least one account exists)
+    m_splitRow = rootPtr->addChild<cutefish::ui::Row>();
+    m_splitRow->setLayoutHints({.fillWidth = true, .fillHeight = true});
 
     // Pane 1: Folder Sidebar
-    m_folderSidebar = splitRow->addChild<FolderSidebar>(m_state);
+    m_folderSidebar = m_splitRow->addChild<FolderSidebar>(m_state);
+    m_folderSidebar->setFolderMode(m_settings.data().folderMode);
     m_folderSidebar->setLayoutHints({
         .fillHeight = true,
         .preferredWidth = static_cast<double>(m_settings.data().folderSidebarWidth),
     });
 
-    auto* folderDivider = splitRow->addChild<cutefish::ui::SidebarDivider>(160, 360, 220);
+    auto* folderDivider = m_splitRow->addChild<cutefish::ui::SidebarDivider>(160, 360, 220);
     folderDivider->setSidebarWidth(static_cast<double>(m_settings.data().folderSidebarWidth));
     folderDivider->setLayoutHints({.fillHeight = true});
-    folderDivider->onResized = [this, splitRow](double width) {
+    folderDivider->onResized = [this](double width) {
         auto hints = m_folderSidebar->layoutHints();
         hints.preferredWidth = width;
         m_folderSidebar->setLayoutHints(hints);
-        splitRow->requestLayout();
+        m_splitRow->requestLayout();
     };
     folderDivider->onFinished = [this](double width) {
         m_settings.data().folderSidebarWidth = static_cast<int>(width);
@@ -125,20 +107,20 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
     };
 
     // Pane 2: Thread List
-    m_threadListPane = splitRow->addChild<ThreadListPane>(m_state, m_settings);
+    m_threadListPane = m_splitRow->addChild<ThreadListPane>(m_state, m_settings);
     m_threadListPane->setLayoutHints({
         .fillHeight = true,
         .preferredWidth = static_cast<double>(m_settings.data().messageListWidth),
     });
 
-    auto* threadDivider = splitRow->addChild<cutefish::ui::SidebarDivider>(260, 560, 360);
+    auto* threadDivider = m_splitRow->addChild<cutefish::ui::SidebarDivider>(260, 560, 360);
     threadDivider->setSidebarWidth(static_cast<double>(m_settings.data().messageListWidth));
     threadDivider->setLayoutHints({.fillHeight = true});
-    threadDivider->onResized = [this, splitRow](double width) {
+    threadDivider->onResized = [this](double width) {
         auto hints = m_threadListPane->layoutHints();
         hints.preferredWidth = width;
         m_threadListPane->setLayoutHints(hints);
-        splitRow->requestLayout();
+        m_splitRow->requestLayout();
     };
     threadDivider->onFinished = [this](double width) {
         m_settings.data().messageListWidth = static_cast<int>(width);
@@ -146,24 +128,31 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
     };
 
     // Pane 3: Message View
-    m_messageViewPane = splitRow->addChild<MessageViewPane>(m_state);
+    m_messageViewPane = m_splitRow->addChild<MessageViewPane>(m_state);
     m_messageViewPane->setLayoutHints({.fillWidth = true, .fillHeight = true});
 
     m_window.setContentView(std::move(root));
+    setupMainMenu();
+    updateAccountViewState();
 
     // Wire callbacks
-    m_client.onStatusChanged = [this](const std::string& status) {
-        if (m_statusLabel) {
-            m_statusLabel->setText(status);
+    m_folderSidebar->onFolderSelected = [this](int64_t folderId,
+                                               const std::string& role,
+                                               const std::string& title) {
+        m_threadListPane->setFolderTitle(title);
+        if (folderId > 0) {
+            m_state.loadMessages(folderId);
+        } else if (!role.empty()) {
+            m_state.loadMessagesByRole(role);
         }
-    };
-
-    m_folderSidebar->onFolderSelected = [this](int64_t folderId) {
-        m_state.loadMessages(folderId);
     };
 
     m_threadListPane->onMessageSelected = [this](int64_t accountId, int64_t messageId) {
         m_state.openMessage(accountId, messageId);
+    };
+
+    m_state.onAccountsChanged = [this]() {
+        updateAccountViewState();
     };
 
     m_state.onFoldersChanged = [this]() {
@@ -191,6 +180,115 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
         }
         m_composerDialog->openForward(msg);
     };
+}
+
+void MainWindow::setupMainMenu()
+{
+    m_mainMenu = std::make_unique<cutefish::ui::Menu>();
+
+    // File menu
+    m_fileMenu = m_mainMenu->addSubmenu("File");
+    m_newMsgMenuIndex = m_fileMenu->addItem("New Message…", [this]() { openComposer(); }, "Ctrl+N");
+    m_fileMenu->setItemIcon(m_newMsgMenuIndex, "mail-message-new");
+
+    const size_t addAccIdx = m_fileMenu->addItem("Add Account…", [this]() { openAccountSetup(); });
+    m_fileMenu->setItemIcon(addAccIdx, "list-add-user");
+
+    const size_t settingsIdx = m_fileMenu->addItem("Settings…", [this]() { openSettings(); }, "Ctrl+,");
+    m_fileMenu->setItemIcon(settingsIdx, "configure");
+
+    m_fileMenu->addSeparator();
+
+    const size_t quitIdx = m_fileMenu->addItem("Quit", []() {
+        if (auto* loop = cutefish::base::EventLoop::current()) {
+            loop->quit(0);
+        }
+    }, "Ctrl+Q");
+    m_fileMenu->setItemIcon(quitIdx, "application-exit");
+
+    // View menu
+    auto* viewMenu = m_mainMenu->addSubmenu("View");
+    m_folderModesMenu = viewMenu->addSubmenu("Folder Modes");
+    m_unifiedMenuIndex = m_folderModesMenu->addItem("Unified", [this]() {
+        m_settings.data().folderMode = "unified";
+        m_settings.save();
+        m_folderSidebar->setFolderMode("unified");
+        m_folderModesMenu->setItemChecked(m_unifiedMenuIndex, true);
+        m_folderModesMenu->setItemChecked(m_allFoldersMenuIndex, false);
+    });
+    m_allFoldersMenuIndex = m_folderModesMenu->addItem("All Folders", [this]() {
+        m_settings.data().folderMode = "all";
+        m_settings.save();
+        m_folderSidebar->setFolderMode("all");
+        m_folderModesMenu->setItemChecked(m_unifiedMenuIndex, false);
+        m_folderModesMenu->setItemChecked(m_allFoldersMenuIndex, true);
+    });
+    const bool isUnified = (m_settings.data().folderMode != "all");
+    m_folderModesMenu->setItemChecked(m_unifiedMenuIndex, isUnified);
+    m_folderModesMenu->setItemChecked(m_allFoldersMenuIndex, !isUnified);
+
+    // Help menu
+    auto* helpMenu = m_mainMenu->addSubmenu("Help");
+    const size_t aboutIdx = helpMenu->addItem("About Pelliper", [this]() { openAbout(); });
+    helpMenu->setItemIcon(aboutIdx, "help-about");
+
+    m_window.setMainMenu(m_mainMenu.get());
+}
+
+void MainWindow::updateAccountViewState()
+{
+    const bool hasAccounts = !m_state.accounts().empty();
+    m_welcomePage->setVisible(!hasAccounts);
+    m_splitRow->setVisible(hasAccounts);
+    m_composeBtn->setVisible(hasAccounts);
+    if (m_fileMenu) {
+        m_fileMenu->setItemVisible(m_newMsgMenuIndex, hasAccounts);
+        m_fileMenu->setItemEnabled(m_newMsgMenuIndex, hasAccounts);
+    }
+    if (m_window.contentView()) {
+        m_window.contentView()->requestLayout();
+    }
+}
+
+void MainWindow::openAccountSetup()
+{
+    if (!m_accountSetupDialog) {
+        m_accountSetupDialog = std::make_unique<AccountSetupDialog>(m_state, &m_window);
+    }
+    m_accountSetupDialog->open();
+}
+
+void MainWindow::openComposer()
+{
+    if (!m_composerDialog) {
+        m_composerDialog = std::make_unique<ComposerDialog>(m_state, &m_window);
+    }
+    m_composerDialog->openNew();
+}
+
+void MainWindow::openSettings()
+{
+    if (!m_settingsDialog) {
+        m_settingsDialog = std::make_unique<SettingsDialog>(m_state, m_settings, &m_window);
+        m_settingsDialog->onAddAccountRequested = [this]() {
+            openAccountSetup();
+        };
+        m_settingsDialog->onSettingsChanged = [this]() {
+            m_threadListPane->reload();
+        };
+    }
+    m_settingsDialog->open();
+}
+
+void MainWindow::openAbout()
+{
+    if (!m_aboutDialog) {
+        m_aboutDialog = std::make_unique<cutefish::ui::AboutDialog>(&m_window);
+        m_aboutDialog->setName("Pelliper");
+        m_aboutDialog->setDescription("Fast, offline-first desktop email client powered by pelliper-daemon.");
+        m_aboutDialog->setIconSource("mail-client");
+    }
+    m_aboutDialog->show();
 }
 
 void MainWindow::show()

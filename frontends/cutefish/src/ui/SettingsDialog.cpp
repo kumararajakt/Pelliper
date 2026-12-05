@@ -1,5 +1,6 @@
 #include "ui/SettingsDialog.h"
 
+#include <base/event_loop.h>
 #include <ui/button.h>
 #include <ui/color_id.h>
 #include <ui/label.h>
@@ -14,10 +15,29 @@ SettingsDialog::SettingsDialog(core::AppState& state,
     , m_settings(settings)
     , m_parent(parent)
 {
+}
+
+void SettingsDialog::closeWindow()
+{
+    if (auto* loop = cutefish::base::EventLoop::current()) {
+        loop->post([this]() {
+            m_window.reset();
+        });
+    } else {
+        m_window.reset();
+    }
+}
+
+void SettingsDialog::ensureWindow()
+{
+    if (m_window) {
+        return;
+    }
     m_window = std::make_unique<cutefish::ui::Window>();
     m_window->setTitle("Settings");
     m_window->resize({460, 400});
     m_window->setMinimumSize({380, 320});
+    m_window->onCloseRequested = [this]() { closeWindow(); };
     if (m_parent) {
         m_window->setTransientParent(m_parent, true);
     }
@@ -51,13 +71,6 @@ SettingsDialog::SettingsDialog(core::AppState& state,
         }
     };
 
-    m_remoteImgSwitch = body->addChild<cutefish::ui::Switch>("Block remote images by default");
-    m_remoteImgSwitch->setChecked(m_settings.data().blockRemoteImages);
-    m_remoteImgSwitch->onToggled = [this](bool checked) {
-        m_settings.data().blockRemoteImages = checked;
-        m_settings.save();
-    };
-
     auto* accHeader = body->addChild<cutefish::ui::Row>();
     accHeader->setLayoutHints({.fillWidth = true});
     auto* accTitle = accHeader->addChild<cutefish::ui::Label>("Accounts");
@@ -67,7 +80,7 @@ SettingsDialog::SettingsDialog(core::AppState& state,
 
     auto* addAccBtn = accHeader->addChild<cutefish::ui::Button>("Add Account…");
     addAccBtn->onClicked = [this]() {
-        m_window->hide();
+        closeWindow();
         if (onAddAccountRequested) {
             onAddAccountRequested();
         }
@@ -113,8 +126,8 @@ void SettingsDialog::rebuildAccounts()
 
 void SettingsDialog::open()
 {
+    ensureWindow();
     m_previewSwitch->setChecked(m_settings.data().showBodyPreview);
-    m_remoteImgSwitch->setChecked(m_settings.data().blockRemoteImages);
     rebuildAccounts();
     m_window->show();
 }

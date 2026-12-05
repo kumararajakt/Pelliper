@@ -24,8 +24,10 @@ struct FolderInfo
 {
     int64_t id = 0;
     int64_t accountId = 0;
+    std::string accountEmail;
     std::string name;
     std::string fullPath;
+    std::string delimiter = "/";
     std::string role;
     int unreadCount = 0;
     int totalCount = 0;
@@ -73,7 +75,8 @@ public:
 
     void refreshAccounts();
     void refreshFolders();
-    void loadMessages(int64_t folderId, int limit = 50, int offset = 0);
+    void loadMessages(int64_t folderId, int limit = 100, int offset = 0);
+    void loadMessagesByRole(const std::string& folderRole, int limit = 100);
     void openMessage(int64_t accountId, int64_t messageId);
     void searchMessages(const std::string& query, bool serverSearch = false);
     void setMessageFlags(int64_t accountId, int64_t messageId, const std::string& flag, bool value);
@@ -97,6 +100,14 @@ public:
                    std::function<void(int64_t draftId, const std::string& error)> callback);
     void autoconfigAccount(const std::string& email,
                            std::function<void(const cutefish::base::json::Value& result, const std::string& error)> callback);
+    void startOAuth(const std::string& provider,
+                    const std::string& email,
+                    std::function<void(const std::string& authUrl, const std::string& error)> onUrlReady,
+                    std::function<void(bool success,
+                                       const std::string& accessToken,
+                                       const std::string& refreshToken,
+                                       int64_t expiresAt,
+                                       const std::string& error)> onCompleted);
     void addAccount(cutefish::base::json::Value params,
                     std::function<void(const std::string& error)> callback);
     void removeAccount(int64_t accountId,
@@ -124,7 +135,10 @@ private:
     std::vector<MessageSummary> m_messages;
     MessageDetail m_activeMessage;
     int64_t m_activeFolderId = 0;
+    std::string m_activeFolderRole;
     int m_activeSearchId = 0;
+    std::string m_oauthSessionId;
+    std::function<void(bool, const std::string&, const std::string&, int64_t, const std::string&)> m_oauthCompletedCb;
 };
 
 } // namespace pelliper::core

@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <filesystem>
+#include <functional>
 
 namespace pelliper::html {
 
@@ -47,16 +49,10 @@ void HtmlCanvasView::setHtml(const std::string& html,
     m_html = html;
     m_attachments = attachments;
     m_images.clear();
-    m_pendingCids.clear();
+    m_pendingUrls.clear();
+    m_downloads.clear();
     m_renderedWidth = 0;
     m_contentHeight = 0;
-
-    if (m_hasBlockedRemoteImages) {
-        m_hasBlockedRemoteImages = false;
-        if (onBlockedRemoteImagesChanged) {
-            onBlockedRemoteImagesChanged(false);
-        }
-    }
 
     if (m_html.empty()) {
         m_doc.reset();
@@ -72,17 +68,6 @@ void HtmlCanvasView::setHtml(const std::string& html,
 void HtmlCanvasView::clear()
 {
     setHtml({}, {});
-}
-
-void HtmlCanvasView::setAllowRemoteImages(bool allow)
-{
-    if (m_allowRemoteImages == allow) {
-        return;
-    }
-    m_allowRemoteImages = allow;
-    if (!m_html.empty()) {
-        setHtml(m_html, m_attachments);
-    }
 }
 
 void HtmlCanvasView::renderDocument(double width)
@@ -277,27 +262,60 @@ void HtmlCanvasView::load_image(const char* src, const char*, bool)
         return;
     }
     const std::string url(src);
+    if (m_images.contains(url) || m_pendingUrls.contains(url)) {
+        return;
+    }
 
     if (startsWithCaseInsensitive(url, "http://") || startsWithCaseInsensitive(url, "https://")) {
-        if (!m_allowRemoteImages && !m_hasBlockedRemoteImages) {
-            m_hasBlockedRemoteImages = true;
-            if (onBlockedRemoteImagesChanged) {
-                onBlockedRemoteImagesChanged(true);
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const fs::path cacheDir = "/tmp/pelliper-img-cache";
+        fs::create_directories(cacheDir, ec);
+        const std::string cachePath = (cacheDir / std::to_string(std::hash<std::string>{}(url))).string();
+
+        if (fs::exists(cachePath, ec)) {
+            auto img = cutefish::ui::Image::fromFile(cachePath);
+            if (!img.isNull()) {
+                m_images[url] = std::move(img);
+                return;
             }
+        }
+
+        m_pendingUrls[url] = true;
+        auto proc = std::make_unique<cutefish::base::Process>();
+        proc->onFinished = [this, url, cachePath](int exitCode, bool crashed) {
+            m_pendingUrls.erase(url);
+            if (crashed || exitCode != 0) {
+                return;
+            }
+            auto img = cutefish::ui::Image::fromFile(cachePath);
+            if (!img.isNull()) {
+                m_images[url] = std::move(img);
+                if (m_doc) {
+                    renderDocument(m_renderedWidth > 0 ? m_renderedWidth : 600.0);
+                }
+                requestLayout();
+                requestPaint();
+            }
+        };
+        if (proc->start("curl", {"-fsSL", "--max-time", "10", "-o", cachePath, url})) {
+            m_downloads.push_back(std::move(proc));
+        } else {
+            m_pendingUrls.erase(url);
         }
         return;
     }
 
     if (startsWithCaseInsensitive(url, "cid:")) {
-        if (m_images.contains(url) || m_pendingCids.contains(url) || !onFetchAttachment) {
+        if (!onFetchAttachment) {
             return;
         }
         const std::string cid = url.substr(4);
         for (const auto& att : m_attachments) {
             if (att.contentId == cid || ("<" + att.contentId + ">") == cid) {
-                m_pendingCids[url] = true;
+                m_pendingUrls[url] = true;
                 onFetchAttachment(att.id, [this, url](const std::string& localPath) {
-                    m_pendingCids.erase(url);
+                    m_pendingUrls.erase(url);
                     if (localPath.empty()) {
                         return;
                     }

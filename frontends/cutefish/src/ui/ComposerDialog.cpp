@@ -1,5 +1,6 @@
 #include "ui/ComposerDialog.h"
 
+#include <base/event_loop.h>
 #include <ui/color_id.h>
 #include <ui/layout.h>
 #include <ui/window_header.h>
@@ -12,10 +13,29 @@ ComposerDialog::ComposerDialog(core::AppState& state, cutefish::ui::Window* pare
     : m_state(state)
     , m_parent(parent)
 {
+}
+
+void ComposerDialog::closeWindow()
+{
+    if (auto* loop = cutefish::base::EventLoop::current()) {
+        loop->post([this]() {
+            m_window.reset();
+        });
+    } else {
+        m_window.reset();
+    }
+}
+
+void ComposerDialog::ensureWindow()
+{
+    if (m_window) {
+        return;
+    }
     m_window = std::make_unique<cutefish::ui::Window>();
     m_window->setTitle("Compose Message");
     m_window->resize({640, 520});
     m_window->setMinimumSize({460, 380});
+    m_window->onCloseRequested = [this]() { closeWindow(); };
     if (m_parent) {
         m_window->setTransientParent(m_parent, false);
     }
@@ -90,7 +110,7 @@ ComposerDialog::ComposerDialog(core::AppState& state, cutefish::ui::Window* pare
                             m_attachmentPaths,
                             [this](const std::string& error) {
                                 if (error.empty()) {
-                                    m_window->hide();
+                                    closeWindow();
                                 } else {
                                     m_statusLabel->setText("Send failed: " + error);
                                 }
@@ -169,6 +189,7 @@ void ComposerDialog::showWindow()
 
 void ComposerDialog::openNew()
 {
+    ensureWindow();
     resetFields();
     m_window->setTitle("New Message");
     showWindow();
@@ -176,6 +197,7 @@ void ComposerDialog::openNew()
 
 void ComposerDialog::openReply(const core::MessageDetail& original, bool replyAll)
 {
+    ensureWindow();
     resetFields();
     m_accountId = original.summary.accountId;
     m_toField->setText(original.summary.fromAddr);
@@ -191,6 +213,7 @@ void ComposerDialog::openReply(const core::MessageDetail& original, bool replyAl
 
 void ComposerDialog::openForward(const core::MessageDetail& original)
 {
+    ensureWindow();
     resetFields();
     m_accountId = original.summary.accountId;
     const std::string& subj = original.summary.subject;

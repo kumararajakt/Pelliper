@@ -2,6 +2,7 @@
 
 #include "core/AppState.h"
 
+#include <base/process.h>
 #include <litehtml/litehtml.h>
 #include <ui/glyph_run.h>
 #include <ui/image.h>
@@ -25,11 +26,6 @@ public:
                  const std::vector<core::AttachmentInfo>& attachments = {});
     void clear();
 
-    void setAllowRemoteImages(bool allow);
-    bool allowRemoteImages() const { return m_allowRemoteImages; }
-    bool hasBlockedRemoteImages() const { return m_hasBlockedRemoteImages; }
-
-    std::function<void(bool blocked)> onBlockedRemoteImagesChanged;
     std::function<void(int64_t attachmentId, std::function<void(const std::string& localPath)>)> onFetchAttachment;
 
     cutefish::ui::SizeF sizeHint() const override;
@@ -116,10 +112,9 @@ private:
     std::shared_ptr<litehtml::document> m_doc;
     double m_renderedWidth = 0;
     double m_contentHeight = 0;
-    bool m_allowRemoteImages = false;
-    bool m_hasBlockedRemoteImages = false;
     std::unordered_map<std::string, cutefish::ui::Image> m_images;
-    std::unordered_map<std::string, bool> m_pendingCids;
+    std::unordered_map<std::string, bool> m_pendingUrls;
+    std::vector<std::unique_ptr<cutefish::base::Process>> m_downloads;
 };
 
 } // namespace pelliper::html

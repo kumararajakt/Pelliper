@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <iostream>
 
 namespace pelliper::core {
 
@@ -209,6 +210,7 @@ void UnixSocketClient::handleLine(std::string_view line)
 {
     auto parsed = JsonValue::parse(line);
     if (!parsed || !parsed->isObject()) {
+        std::cerr << "[UnixSocketClient] JSON parse failed: " << line << '\n';
         return;
     }
 
@@ -224,8 +226,12 @@ void UnixSocketClient::handleLine(std::string_view line)
         return;
     }
 
-    if (obj.contains("method") && onNotification) {
-        onNotification(obj["method"].toString(), obj["params"]);
+    if (obj.contains("method")) {
+        const std::string method = obj["method"].toString();
+        std::cerr << "[UnixSocketClient] notification: " << method << '\n';
+        if (onNotification) {
+            onNotification(method, obj["params"]);
+        }
     }
 }
 

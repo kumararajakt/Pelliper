@@ -1,10 +1,54 @@
 #include "core/AppState.h"
 
+#include <iostream>
+
 namespace pelliper::core {
 
 using JsonValue = cutefish::base::json::Value;
 
 namespace {
+
+void parseFirstAddress(const std::string& addrJson, std::string& outName, std::string& outAddr)
+{
+    if (addrJson.empty()) {
+        return;
+    }
+    auto parsed = JsonValue::parse(addrJson);
+    if (!parsed || !parsed->isArray() || parsed->size() == 0) {
+        return;
+    }
+    const auto& first = (*parsed)[size_t(0)];
+    outName = first["name"].toString();
+    outAddr = first["address"].toString();
+}
+
+std::string formatAddressList(const std::string& addrJson)
+{
+    if (addrJson.empty()) {
+        return {};
+    }
+    auto parsed = JsonValue::parse(addrJson);
+    if (!parsed || !parsed->isArray()) {
+        return {};
+    }
+    std::string out;
+    for (const auto& entry : parsed->toArray()) {
+        const std::string name = entry["name"].toString();
+        const std::string addr = entry["address"].toString();
+        if (addr.empty() && name.empty()) {
+            continue;
+        }
+        if (!out.empty()) {
+            out += ", ";
+        }
+        if (!name.empty() && !addr.empty()) {
+            out += name + " <" + addr + ">";
+        } else {
+            out += name.empty() ? addr : name;
+        }
+    }
+    return out;
+}
 
 MessageSummary parseSummary(const JsonValue& obj)
 {
@@ -13,12 +57,24 @@ MessageSummary parseSummary(const JsonValue& obj)
     item.accountId = obj["account_id"].toInt();
     item.folderId = obj["folder_id"].toInt();
     item.subject = obj["subject"].toString("(No Subject)");
-    item.fromName = obj["from_name"].toString();
-    item.fromAddr = obj["from_addr"].toString();
+    if (item.subject.empty()) {
+        item.subject = "(No Subject)";
+    }
+    parseFirstAddress(obj["from_json"].toString(), item.fromName, item.fromAddr);
+    if (item.fromName.empty() && item.fromAddr.empty()) {
+        item.fromName = obj["from_name"].toString();
+        item.fromAddr = obj["from_addr"].toString();
+    }
     item.snippet = obj["snippet"].toString();
     item.dateTs = obj["date_ts"].toInt();
-    item.isRead = obj["is_read"].toBool();
-    item.isStarred = obj["is_starred"].toBool();
+    if (obj.contains("flags_bitmask")) {
+        const int flags = static_cast<int>(obj["flags_bitmask"].toInt());
+        item.isRead = (flags & 1) != 0;
+        item.isStarred = (flags & 2) != 0;
+    } else {
+        item.isRead = obj["is_read"].toBool();
+        item.isStarred = obj["is_starred"].toBool();
+    }
     item.bodySynced = obj["body_synced"].toBool();
     return item;
 }
@@ -74,8 +130,13 @@ void AppState::refreshFolders()
             FolderInfo folder;
             folder.id = entry["id"].toInt();
             folder.accountId = entry["account_id"].toInt();
+            folder.accountEmail = entry["account_email"].toString();
             folder.name = entry["name"].toString();
             folder.fullPath = entry["full_path"].toString();
+            folder.delimiter = entry["delimiter"].toString("/");
+            if (folder.delimiter.empty()) {
+                folder.delimiter = "/";
+            }
             folder.role = entry["role"].toString(entry["special_use"].toString());
             folder.unreadCount = static_cast<int>(entry["unread_count"].toInt());
             folder.totalCount = static_cast<int>(entry["total_count"].toInt());
@@ -90,19 +151,50 @@ void AppState::refreshFolders()
 void AppState::loadMessages(int64_t folderId, int limit, int offset)
 {
     m_activeFolderId = folderId;
+    m_activeFolderRole.clear();
+    m_activeSearchId++;
     JsonValue params = JsonValue::object({
         {"folder_id", JsonValue(folderId)},
+        {"query", JsonValue("")},
         {"limit", JsonValue(limit)},
-        {"offset", JsonValue(offset)},
+        {"server_search", JsonValue(false)},
+        {"search_id", JsonValue(m_activeSearchId)},
     });
 
-    m_client.sendRequest("message.list", std::move(params), [this, offset](const JsonValue& result, const JsonValue& error) {
+    m_client.sendRequest("message.search", std::move(params), [this, offset](const JsonValue& result, const JsonValue& error) {
         if (!error.isNull() || !result.isObject()) {
             return;
         }
         if (offset == 0) {
             m_messages.clear();
         }
+        for (const auto& entry : result["messages"].toArray()) {
+            m_messages.push_back(parseSummary(entry));
+        }
+        if (onMessagesChanged) {
+            onMessagesChanged();
+        }
+    });
+}
+
+void AppState::loadMessagesByRole(const std::string& folderRole, int limit)
+{
+    m_activeFolderId = 0;
+    m_activeFolderRole = folderRole;
+    m_activeSearchId++;
+    JsonValue params = JsonValue::object({
+        {"folder_role", JsonValue(folderRole)},
+        {"query", JsonValue("")},
+        {"limit", JsonValue(limit)},
+        {"server_search", JsonValue(false)},
+        {"search_id", JsonValue(m_activeSearchId)},
+    });
+
+    m_client.sendRequest("message.search", std::move(params), [this](const JsonValue& result, const JsonValue& error) {
+        if (!error.isNull() || !result.isObject()) {
+            return;
+        }
+        m_messages.clear();
         for (const auto& entry : result["messages"].toArray()) {
             m_messages.push_back(parseSummary(entry));
         }
@@ -126,8 +218,14 @@ void AppState::openMessage(int64_t accountId, int64_t messageId)
         const JsonValue& msg = result.contains("message") ? result["message"] : result;
         m_activeMessage = MessageDetail{};
         m_activeMessage.summary = parseSummary(msg);
-        m_activeMessage.to = msg["to"].toString();
-        m_activeMessage.cc = msg["cc"].toString();
+        m_activeMessage.to = formatAddressList(msg["to_json"].toString());
+        if (m_activeMessage.to.empty()) {
+            m_activeMessage.to = msg["to"].toString();
+        }
+        m_activeMessage.cc = formatAddressList(msg["cc_json"].toString());
+        if (m_activeMessage.cc.empty()) {
+            m_activeMessage.cc = msg["cc"].toString();
+        }
         m_activeMessage.textPlain = msg["text_plain"].toString();
         m_activeMessage.textHtml = msg["text_html"].toString();
 
@@ -154,6 +252,8 @@ void AppState::searchMessages(const std::string& query, bool serverSearch)
         m_activeSearchId = 0;
         if (m_activeFolderId > 0) {
             loadMessages(m_activeFolderId);
+        } else if (!m_activeFolderRole.empty()) {
+            loadMessagesByRole(m_activeFolderRole);
         }
         return;
     }
@@ -167,6 +267,8 @@ void AppState::searchMessages(const std::string& query, bool serverSearch)
     });
     if (m_activeFolderId > 0) {
         params.insert("folder_id", JsonValue(m_activeFolderId));
+    } else if (!m_activeFolderRole.empty()) {
+        params.insert("folder_role", JsonValue(m_activeFolderRole));
     }
 
     m_client.sendRequest("message.search", std::move(params), [this](const JsonValue& result, const JsonValue& error) {
@@ -332,6 +434,37 @@ void AppState::autoconfigAccount(const std::string& email,
                          });
 }
 
+void AppState::startOAuth(const std::string& provider,
+                          const std::string& email,
+                          std::function<void(const std::string& authUrl, const std::string& error)> onUrlReady,
+                          std::function<void(bool success,
+                                             const std::string& accessToken,
+                                             const std::string& refreshToken,
+                                             int64_t expiresAt,
+                                             const std::string& error)> onCompleted)
+{
+    m_oauthCompletedCb = std::move(onCompleted);
+    m_oauthSessionId.clear();
+
+    JsonValue params = JsonValue::object({
+        {"provider", JsonValue(provider.empty() ? std::string("google") : provider)},
+        {"email", JsonValue(email)},
+    });
+    m_client.sendRequest("account.oauth_start", std::move(params),
+                         [this, cb = std::move(onUrlReady)](const JsonValue& result, const JsonValue& error) {
+                             if (!error.isNull()) {
+                                 if (cb) {
+                                     cb({}, error["message"].toString("OAuth start failed"));
+                                 }
+                                 return;
+                             }
+                             m_oauthSessionId = result["session_id"].toString();
+                             if (cb) {
+                                 cb(result["auth_url"].toString(), {});
+                             }
+                         });
+}
+
 void AppState::addAccount(JsonValue params, std::function<void(const std::string& error)> callback)
 {
     m_client.sendRequest("account.test_and_add", std::move(params),
@@ -378,6 +511,14 @@ void AppState::handleNotification(std::string_view method, const JsonValue& para
         if (onAccountsChanged) {
             onAccountsChanged();
         }
+        if (state == "idle") {
+            refreshFolders();
+            if (m_activeFolderId > 0) {
+                loadMessages(m_activeFolderId);
+            } else if (!m_activeFolderRole.empty()) {
+                loadMessagesByRole(m_activeFolderRole);
+            }
+        }
         return;
     }
 
@@ -385,11 +526,17 @@ void AppState::handleNotification(std::string_view method, const JsonValue& para
         const int64_t folderId = params["folder_id"].toInt();
         const int unread = static_cast<int>(params["unread_count"].toInt());
         const int total = static_cast<int>(params["total_count"].toInt());
+        bool found = false;
         for (auto& folder : m_folders) {
             if (folder.id == folderId) {
                 folder.unreadCount = unread;
                 folder.totalCount = total;
+                found = true;
             }
+        }
+        if (!found) {
+            refreshFolders();
+            return;
         }
         if (onFoldersChanged) {
             onFoldersChanged();
@@ -398,6 +545,7 @@ void AppState::handleNotification(std::string_view method, const JsonValue& para
     }
 
     if (method == "message.new") {
+        const int64_t accountId = params["account_id"].toInt();
         const int64_t folderId = params["folder_id"].toInt();
         const auto& summaries = params["summaries"].toArray();
         if (folderId == m_activeFolderId) {
@@ -408,7 +556,14 @@ void AppState::handleNotification(std::string_view method, const JsonValue& para
                 onMessagesChanged();
             }
         }
-        if (onNewMessageNotification && !summaries.empty()) {
+        bool isInitialHeaderSync = false;
+        for (const auto& acc : m_accounts) {
+            if (acc.id == accountId && acc.syncState == "syncing_headers") {
+                isInitialHeaderSync = true;
+                break;
+            }
+        }
+        if (!isInitialHeaderSync && onNewMessageNotification && !summaries.empty() && summaries.size() <= 3) {
             onNewMessageNotification(parseSummary(summaries.front()));
         }
         return;
@@ -417,12 +572,35 @@ void AppState::handleNotification(std::string_view method, const JsonValue& para
     if (method == "search.results_appended") {
         const int searchId = static_cast<int>(params["search_id"].toInt());
         if (searchId == m_activeSearchId) {
-            for (const auto& entry : params["summaries"].toArray()) {
+            const auto& arr = params.contains("messages") ? params["messages"].toArray()
+                                                          : params["summaries"].toArray();
+            for (const auto& entry : arr) {
                 m_messages.push_back(parseSummary(entry));
             }
             if (onMessagesChanged) {
                 onMessagesChanged();
             }
+        }
+        return;
+    }
+
+    if (method == "oauth.completed") {
+        const std::string sid = params["session_id"].toString();
+        std::cerr << "[AppState] oauth.completed sid=" << sid
+                  << " expected=" << m_oauthSessionId
+                  << " success=" << params["success"].toBool() << '\n';
+        if (!m_oauthSessionId.empty() && sid != m_oauthSessionId) {
+            return;
+        }
+        m_oauthSessionId.clear();
+        if (m_oauthCompletedCb) {
+            auto cb = std::move(m_oauthCompletedCb);
+            m_oauthCompletedCb = nullptr;
+            cb(params["success"].toBool(),
+               params["access_token"].toString(),
+               params["refresh_token"].toString(),
+               params["expires_at"].toInt(),
+               params["error"].toString());
         }
         return;
     }

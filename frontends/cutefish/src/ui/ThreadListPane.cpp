@@ -1,5 +1,6 @@
 #include "ui/ThreadListPane.h"
 
+#include <base/event_loop.h>
 #include <ui/color_id.h>
 #include <ui/color_provider.h>
 #include <ui/label.h>
@@ -15,7 +16,7 @@ public:
     MessageRowView()
     {
         setSpacing(2);
-        setMargins({12, 8, 12, 8});
+        setMargins({20, 8, 12, 8});
 
         auto* topRow = addChild<cutefish::ui::Row>();
         topRow->setSpacing(6);
@@ -43,6 +44,7 @@ public:
     void bind(const core::MessageSummary& msg, bool selected, bool showSnippet)
     {
         m_selected = selected;
+        m_unread = !msg.isRead;
 
         const std::string& sender = msg.fromName.empty() ? msg.fromAddr : msg.fromName;
         m_senderLabel->setText(sender.empty() ? "(Unknown Sender)" : sender);
@@ -80,11 +82,17 @@ protected:
         const auto& colors = cutefish::ui::ColorProvider::current();
         const cutefish::ui::RectF r = localRect();
         if (m_selected) {
-            painter.drawRoundedRect({4, 2, r.width - 8, r.height - 4}, {.radius = 6},
+            painter.drawRoundedRect({6, 2, r.width - 12, r.height - 4}, {.radius = 8},
                                     colors.get(cutefish::ui::ColorId::Highlight));
         } else {
-            painter.fillRect({12, r.height - 1, r.width - 24, 1},
+            painter.fillRect({20, r.height - 1, r.width - 32, 1},
                              colors.get(cutefish::ui::ColorId::Separator));
+        }
+        if (m_unread) {
+            const auto dotColor = m_selected
+                ? colors.get(cutefish::ui::ColorId::HighlightedText)
+                : colors.get(cutefish::ui::ColorId::Highlight);
+            painter.fillEllipse({8, 13, 7, 7}, dotColor);
         }
         cutefish::ui::Column::paint(painter);
     }
@@ -102,6 +110,7 @@ private:
     cutefish::ui::Label* m_subjectLabel = nullptr;
     cutefish::ui::Label* m_snippetLabel = nullptr;
     bool m_selected = false;
+    bool m_unread = false;
 };
 
 } // namespace
@@ -110,6 +119,27 @@ ThreadListPane::ThreadListPane(core::AppState& state, core::SettingsStore& setti
     : m_state(state)
     , m_settings(settings)
 {
+    auto* topBar = addChild<cutefish::ui::Column>();
+    topBar->setSpacing(8);
+    topBar->setMargins({12, 10, 12, 8});
+    topBar->setLayoutHints({.fillWidth = true});
+
+    m_titleLabel = topBar->addChild<cutefish::ui::Label>("Inbox");
+    m_titleLabel->setFontSize(16);
+    m_titleLabel->setWeight(700);
+    m_titleLabel->setLayoutHints({.fillWidth = true});
+
+    m_searchField = topBar->addChild<cutefish::ui::SearchField>("Search mail…");
+    m_searchField->setLayoutHints({.fillWidth = true});
+    m_searchField->onAccepted = [this]() {
+        m_state.searchMessages(m_searchField->text(), true);
+    };
+    m_searchField->onTextEdited = [this]() {
+        if (m_searchField->text().empty()) {
+            m_state.searchMessages({}, false);
+        }
+    };
+
     m_listView = addChild<cutefish::ui::ListView>();
     m_listView->setRowHeight(m_settings.data().showBodyPreview ? 72 : 52);
     m_listView->setMargins({0, 4, 0, 8});
@@ -127,13 +157,22 @@ ThreadListPane::ThreadListPane(core::AppState& state, core::SettingsStore& setti
         const auto& msg = m_state.messages()[row];
         item->bind(msg, msg.id == m_selectedMessageId, m_settings.data().showBodyPreview);
         item->onActivated = [this, accountId = msg.accountId, messageId = msg.id]() {
-            m_selectedMessageId = messageId;
-            m_listView->reload();
-            if (onMessageSelected) {
-                onMessageSelected(accountId, messageId);
+            if (auto* loop = cutefish::base::EventLoop::current()) {
+                loop->post([this, accountId, messageId]() {
+                    m_selectedMessageId = messageId;
+                    m_listView->reload();
+                    if (onMessageSelected) {
+                        onMessageSelected(accountId, messageId);
+                    }
+                });
             }
         };
     };
+}
+
+void ThreadListPane::setFolderTitle(const std::string& title)
+{
+    m_titleLabel->setText(title.empty() ? "Inbox" : title);
 }
 
 void ThreadListPane::reload()
@@ -146,8 +185,10 @@ void ThreadListPane::reload()
 void ThreadListPane::paint(cutefish::ui::Painter& painter)
 {
     const auto& colors = cutefish::ui::ColorProvider::current();
-    painter.fillRect(localRect(), colors.get(cutefish::ui::ColorId::Background));
+    const cutefish::ui::RectF r = localRect();
+    painter.fillRect(r, colors.get(cutefish::ui::ColorId::Background));
     cutefish::ui::Column::paint(painter);
+    painter.fillRect({r.width - 1, 0, 1, r.height}, colors.get(cutefish::ui::ColorId::Separator));
 }
 
 } // namespace pelliper::ui

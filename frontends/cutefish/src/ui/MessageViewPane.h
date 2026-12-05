@@ -36,11 +36,11 @@ private:
     cutefish::ui::Button* m_readBtn = nullptr;
     cutefish::ui::Button* m_starBtn = nullptr;
     cutefish::ui::Button* m_deleteBtn = nullptr;
-    cutefish::ui::Row* m_remoteBanner = nullptr;
     cutefish::ui::ScrollView* m_bodyScroll = nullptr;
     html::HtmlCanvasView* m_htmlView = nullptr;
     cutefish::ui::Label* m_bodyLabel = nullptr;
     cutefish::ui::Row* m_attachmentBar = nullptr;
+    cutefish::ui::Column* m_emptyBox = nullptr;
     cutefish::ui::Label* m_emptyLabel = nullptr;
     std::unique_ptr<cutefish::ui::FileChooser> m_fileChooser;
 };
