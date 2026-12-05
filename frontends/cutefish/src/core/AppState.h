@@ -53,6 +53,7 @@ struct AttachmentInfo
     std::string mimeType;
     int64_t size = 0;
     std::string contentId;
+    bool isInline = false;
 };
 
 struct MessageDetail
@@ -77,6 +78,8 @@ public:
     void searchMessages(const std::string& query);
     void setMessageFlags(int64_t accountId, int64_t messageId, const std::string& flag, bool value);
     void deleteMessage(int64_t accountId, int64_t messageId);
+    void fetchAttachment(int64_t attachmentId,
+                         std::function<void(const std::string& localPath, const std::string& error)> callback);
 
     const std::vector<AccountInfo>& accounts() const { return m_accounts; }
     const std::vector<FolderInfo>& folders() const { return m_folders; }

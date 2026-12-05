@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(CutefishToolkit REQUIRED)
+find_package(litehtml REQUIRED)
 
 add_library(pelliper-cutefish-core STATIC
     src/core/UnixSocketClient.cpp
@@ -23,6 +24,7 @@ target_link_libraries(pelliper-cutefish-core PUBLIC
 
 add_executable(pelliper-cutefish
     src/main.cpp
+    src/html/HtmlCanvasView.cpp
     src/ui/FolderSidebar.cpp
     src/ui/ThreadListPane.cpp
     src/ui/MessageViewPane.cpp
@@ -32,4 +34,5 @@ add_executable(pelliper-cutefish
 target_link_libraries(pelliper-cutefish PRIVATE
     pelliper-cutefish-core
     Cutefish::Toolkit
+    litehtml
 )

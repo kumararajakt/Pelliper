@@ -138,6 +138,7 @@ void AppState::openMessage(int64_t accountId, int64_t messageId)
             info.mimeType = att["mime_type"].toString();
             info.size = att["size"].toInt();
             info.contentId = att["content_id"].toString();
+            info.isInline = att["is_inline"].toBool();
             m_activeMessage.attachments.push_back(std::move(info));
         }
 
@@ -232,6 +233,25 @@ void AppState::deleteMessage(int64_t accountId, int64_t messageId)
     if (onMessagesChanged) {
         onMessagesChanged();
     }
+}
+
+void AppState::fetchAttachment(int64_t attachmentId,
+                               std::function<void(const std::string& localPath, const std::string& error)> callback)
+{
+    JsonValue params = JsonValue::object({
+        {"attachment_id", JsonValue(attachmentId)},
+    });
+    m_client.sendRequest("attachment.get", std::move(params),
+                         [cb = std::move(callback)](const JsonValue& result, const JsonValue& error) {
+                             if (!cb) {
+                                 return;
+                             }
+                             if (!error.isNull()) {
+                                 cb({}, error["message"].toString("Attachment download failed"));
+                                 return;
+                             }
+                             cb(result["local_path"].toString(), {});
+                         });
 }
 
 void AppState::handleNotification(std::string_view method, const JsonValue& params)
