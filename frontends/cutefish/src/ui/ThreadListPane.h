@@ -24,6 +24,7 @@ public:
     void reload();
     void setFolderTitle(const std::string& title);
     void toggleSearch();
+    bool toggleSelectionMode();
     int64_t selectedMessageId() const { return m_selectedMessageId; }
 
     std::function<void(int64_t accountId, int64_t messageId)> onMessageSelected;
@@ -36,8 +37,7 @@ private:
 
     core::AppState& m_state;
     core::SettingsStore& m_settings;
-    cutefish::ui::Label* m_titleLabel = nullptr;
-    cutefish::ui::Button* m_selectBtn = nullptr;
+    cutefish::ui::Column* m_searchBox = nullptr;
     cutefish::ui::SearchField* m_searchField = nullptr;
     cutefish::ui::ListView* m_listView = nullptr;
     cutefish::ui::Row* m_bulkBar = nullptr;

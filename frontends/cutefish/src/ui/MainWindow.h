@@ -48,7 +48,9 @@ private:
     core::SettingsStore& m_settings;
 
     cutefish::ui::Window m_window;
+    cutefish::ui::Label* m_headerFolderLabel = nullptr;
     cutefish::ui::HeaderButton* m_composeBtn = nullptr;
+    cutefish::ui::HeaderButton* m_selectBtn = nullptr;
     cutefish::ui::HeaderButton* m_searchBtn = nullptr;
     cutefish::ui::Row* m_msgActionsRow = nullptr;
     cutefish::ui::HeaderButton* m_flagBtn = nullptr;

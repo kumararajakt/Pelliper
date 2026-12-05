@@ -43,14 +43,58 @@ class HeaderBarRow : public cutefish::ui::Row
 public:
     HeaderBarRow() = default;
 
-    void setPaneViews(cutefish::ui::View* pane1, cutefish::ui::View* pane2, bool* showSplits)
+    void setPaneViews(cutefish::ui::WindowHeader* header,
+                      cutefish::ui::View* pane1,
+                      cutefish::ui::View* pane2,
+                      cutefish::ui::Label* folderLabel,
+                      cutefish::ui::View* selectBtn,
+                      cutefish::ui::View* searchBtn,
+                      const core::SettingsStore* settings,
+                      bool* showSplits)
     {
+        m_header = header;
         m_pane1 = pane1;
         m_pane2 = pane2;
+        m_folderLabel = folderLabel;
+        m_selectBtn = selectBtn;
+        m_searchBtn = searchBtn;
+        m_settings = settings;
         m_showSplits = showSplits;
     }
 
 protected:
+    void layout() override
+    {
+        cutefish::ui::Row::layout();
+        if (m_showSplits && *m_showSplits) {
+            const auto [x1, x2] = splitPositions();
+            const double h = localRect().height;
+            if (m_folderLabel) {
+                const double availW = std::max(40.0, x2 - x1 - 90.0);
+                m_folderLabel->setVisible(true);
+                m_folderLabel->setGeometry({x1 + 14.0, 0, availW, h});
+            }
+            if (m_selectBtn) {
+                m_selectBtn->setVisible(true);
+                m_selectBtn->setGeometry({x2 - 72.0, (h - 32.0) * 0.5, 32.0, 32.0});
+            }
+            if (m_searchBtn) {
+                m_searchBtn->setVisible(true);
+                m_searchBtn->setGeometry({x2 - 38.0, (h - 32.0) * 0.5, 32.0, 32.0});
+            }
+        } else {
+            if (m_folderLabel) {
+                m_folderLabel->setVisible(false);
+            }
+            if (m_selectBtn) {
+                m_selectBtn->setVisible(false);
+            }
+            if (m_searchBtn) {
+                m_searchBtn->setVisible(false);
+            }
+        }
+    }
+
     void paint(cutefish::ui::Painter& painter) override
     {
         cutefish::ui::Row::paint(painter);
@@ -58,10 +102,8 @@ protected:
         const cutefish::ui::RectF r = localRect();
         painter.fillRect({0, r.height - 1, r.width, 1}, colors.get(cutefish::ui::ColorId::HeaderSeparator));
 
-        if (m_showSplits && *m_showSplits && m_pane1 && m_pane2) {
-            const double originX = mapToWindow({0, 0}).x;
-            const double x1 = m_pane1->mapToWindow({m_pane1->localRect().width - 1, 0}).x - originX;
-            const double x2 = m_pane2->mapToWindow({m_pane2->localRect().width - 1, 0}).x - originX;
+        if (m_showSplits && *m_showSplits) {
+            const auto [x1, x2] = splitPositions();
             if (x1 > 0 && x1 < r.width) {
                 painter.fillRect({x1, 0, 1, r.height}, colors.get(cutefish::ui::ColorId::Separator));
             }
@@ -72,8 +114,27 @@ protected:
     }
 
 private:
+    std::pair<double, double> splitPositions() const
+    {
+        if (m_pane1 && m_pane2 && m_pane1->localRect().width > 0 && m_pane2->localRect().width > 0) {
+            const double originX = mapToWindow({0, 0}).x;
+            const double x1 = m_pane1->mapToWindow({m_pane1->localRect().width - 1, 0}).x - originX;
+            const double x2 = m_pane2->mapToWindow({m_pane2->localRect().width - 1, 0}).x - originX;
+            return {x1, x2};
+        }
+        const double inset = m_header ? m_header->leadingInset() : 0.0;
+        const double w1 = m_settings ? static_cast<double>(m_settings->data().folderSidebarWidth) : 220.0;
+        const double w2 = m_settings ? static_cast<double>(m_settings->data().messageListWidth) : 360.0;
+        return {w1 - inset - 1.0, w1 + cutefish::ui::SidebarDivider::kWidth + w2 - inset - 1.0};
+    }
+
+    cutefish::ui::WindowHeader* m_header = nullptr;
     cutefish::ui::View* m_pane1 = nullptr;
     cutefish::ui::View* m_pane2 = nullptr;
+    cutefish::ui::Label* m_folderLabel = nullptr;
+    cutefish::ui::View* m_selectBtn = nullptr;
+    cutefish::ui::View* m_searchBtn = nullptr;
+    const core::SettingsStore* m_settings = nullptr;
     bool* m_showSplits = nullptr;
 };
 
@@ -89,6 +150,9 @@ void registerToolbarGlyphs()
     Icon::registerGlyph(
         "am-compose",
         R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M12.8 1.6a1.4 1.4 0 0 1 1.6 1.6l-.4.4-2-2 .4-.4zM11.2 2.4l2 2-5.8 5.8-2.2.2.2-2.2 5.8-5.8zM3.5 3A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V8.8h-1.2v3.7c0 .2-.1.3-.3.3h-8a.3.3 0 0 1-.3-.3v-8c0-.2.1-.3.3-.3h3.7V3H3.5z"/></svg>)");
+    Icon::registerGlyph(
+        "am-select",
+        R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M3 2.5A1.5 1.5 0 0 0 1.5 4v8A1.5 1.5 0 0 0 3 13.5h10a1.5 1.5 0 0 0 1.5-1.5V4A1.5 1.5 0 0 0 13 2.5H3zm0 1.2h10c.2 0 .3.1.3.3v8c0 .2-.1.3-.3.3H3a.3.3 0 0 1-.3-.3V4c0-.2.1-.3.3-.3zm4.1 6.7l4.1-4.1-.85-.85L7.1 8.7 5.55 7.15l-.85.85 2.4 2.4z"/></svg>)");
     Icon::registerGlyph(
         "am-search",
         R"(<svg viewBox="0 0 16 16"><path fill="currentColor" d="M6.8 2a4.8 4.8 0 1 0 3 8.5l3.3 3.3.9-.9-3.3-3.3A4.8 4.8 0 0 0 6.8 2zm0 1.2a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2z"/></svg>)");
@@ -144,12 +208,6 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
     headerContent->setSpacing(6);
     headerContent->setMargins({8, 0, 12, 0});
 
-    auto* titleLabel = headerContent->addChild<cutefish::ui::Label>("Pelliper");
-    titleLabel->setFontSize(14);
-    titleLabel->setWeight(600);
-    titleLabel->setMovesWindow(true);
-    titleLabel->setLayoutHints({.alignment = cutefish::ui::Alignment::Center, .margins = {0, 0, 8, 0}});
-
     auto makeHeaderIcon = [](const char* glyph, const char* tooltip) {
         auto* btn = new cutefish::ui::HeaderButton();
         btn->setGlyph(glyph, 16);
@@ -164,6 +222,14 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
         openComposer();
     };
 
+    m_selectBtn = makeHeaderIcon("am-select", "Select Messages");
+    headerContent->addChild(std::unique_ptr<cutefish::ui::View>(m_selectBtn));
+    m_selectBtn->onClicked = [this]() {
+        if (m_threadListPane) {
+            m_selectBtn->setChecked(m_threadListPane->toggleSelectionMode());
+        }
+    };
+
     m_searchBtn = makeHeaderIcon("am-search", "Search Mail");
     headerContent->addChild(std::unique_ptr<cutefish::ui::View>(m_searchBtn));
     m_searchBtn->onClicked = [this]() {
@@ -173,6 +239,14 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
     };
 
     headerContent->addStretch(1);
+
+    m_headerFolderLabel = headerContent->addChild<cutefish::ui::Label>("Inbox");
+    m_headerFolderLabel->setFontSize(15);
+    m_headerFolderLabel->setWeight(700);
+    m_headerFolderLabel->setElide(cutefish::ui::Label::Elide::Right);
+    m_headerFolderLabel->setVerticallyCentered(true);
+    m_headerFolderLabel->setMovesWindow(true);
+    m_headerFolderLabel->setVisible(false);
 
     m_msgActionsRow = headerContent->addChild<cutefish::ui::Row>();
     m_msgActionsRow->setSpacing(4);
@@ -294,6 +368,7 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
         hints.preferredWidth = width;
         m_folderSidebar->setLayoutHints(hints);
         m_splitRow->requestLayout();
+        headerContent->requestLayout();
         headerContent->requestPaint();
     };
     folderDivider->onFinished = [this](double width) {
@@ -316,6 +391,7 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
         hints.preferredWidth = width;
         m_threadListPane->setLayoutHints(hints);
         m_splitRow->requestLayout();
+        headerContent->requestLayout();
         headerContent->requestPaint();
     };
     threadDivider->onFinished = [this](double width) {
@@ -327,7 +403,7 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
     m_messageViewPane = m_splitRow->addChild<MessageViewPane>(m_state);
     m_messageViewPane->setLayoutHints({.fillWidth = true, .fillHeight = true});
 
-    headerContent->setPaneViews(m_folderSidebar, m_threadListPane, &m_hasAccounts);
+    headerContent->setPaneViews(header, m_folderSidebar, m_threadListPane, m_headerFolderLabel, m_selectBtn, m_searchBtn, &m_settings, &m_hasAccounts);
 
     m_window.setContentView(std::move(root));
     setupMainMenu();
@@ -338,6 +414,9 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
     m_folderSidebar->onFolderSelected = [this](int64_t folderId,
                                                const std::string& role,
                                                const std::string& title) {
+        if (m_headerFolderLabel) {
+            m_headerFolderLabel->setText(title.empty() ? "Inbox" : title);
+        }
         m_threadListPane->setFolderTitle(title);
         if (folderId > 0) {
             m_state.loadMessages(folderId);
@@ -506,6 +585,7 @@ void MainWindow::updateAccountViewState()
     m_welcomePage->setVisible(!hasAccounts);
     m_splitRow->setVisible(hasAccounts);
     m_composeBtn->setVisible(hasAccounts);
+    m_selectBtn->setVisible(hasAccounts);
     m_searchBtn->setVisible(hasAccounts);
     updateMessageToolbar();
     if (m_fileMenu) {

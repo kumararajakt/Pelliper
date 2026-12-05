@@ -488,34 +488,12 @@ ThreadListPane::ThreadListPane(core::AppState& state, core::SettingsStore& setti
     : m_state(state)
     , m_settings(settings)
 {
-    auto* topBar = addChild<cutefish::ui::Column>();
-    topBar->setSpacing(8);
-    topBar->setMargins({12, 10, 12, 8});
-    topBar->setLayoutHints({.fillWidth = true});
+    m_searchBox = addChild<cutefish::ui::Column>();
+    m_searchBox->setMargins({12, 8, 12, 6});
+    m_searchBox->setLayoutHints({.fillWidth = true});
+    m_searchBox->setVisible(false);
 
-    auto* titleRow = topBar->addChild<cutefish::ui::Row>();
-    titleRow->setSpacing(8);
-    titleRow->setLayoutHints({.fillWidth = true});
-
-    m_titleLabel = titleRow->addChild<cutefish::ui::Label>("Inbox");
-    m_titleLabel->setFontSize(16);
-    m_titleLabel->setWeight(700);
-    m_titleLabel->setLayoutHints({.fillWidth = true, .alignment = cutefish::ui::Alignment::Center});
-
-    m_selectBtn = titleRow->addChild<cutefish::ui::Button>("Select");
-    m_selectBtn->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
-    m_selectBtn->onClicked = [this]() {
-        m_selectionMode = !m_selectionMode;
-        if (!m_selectionMode) {
-            m_checkedIds.clear();
-        }
-        m_selectBtn->setText(m_selectionMode ? "Done" : "Select");
-        updateBulkBar();
-        m_listView->reload();
-    };
-
-    m_searchField = topBar->addChild<cutefish::ui::SearchField>("Search mail…");
-    m_searchField->setVisible(false);
+    m_searchField = m_searchBox->addChild<cutefish::ui::SearchField>("Search mail…");
     m_searchField->setLayoutHints({.fillWidth = true});
     m_searchField->onAccepted = [this]() {
         m_state.searchMessages(m_searchField->text(), true);
@@ -673,15 +651,14 @@ void ThreadListPane::updateBulkBar()
     requestLayout();
 }
 
-void ThreadListPane::setFolderTitle(const std::string& title)
+void ThreadListPane::setFolderTitle(const std::string&)
 {
-    m_titleLabel->setText(title.empty() ? "Inbox" : title);
 }
 
 void ThreadListPane::toggleSearch()
 {
-    const bool show = !m_searchField->isVisible();
-    m_searchField->setVisible(show);
+    const bool show = !m_searchBox->isVisible();
+    m_searchBox->setVisible(show);
     if (show) {
         m_searchField->setFocus();
     } else if (!m_searchField->text().empty()) {
@@ -689,6 +666,17 @@ void ThreadListPane::toggleSearch()
         m_state.searchMessages({}, false);
     }
     requestLayout();
+}
+
+bool ThreadListPane::toggleSelectionMode()
+{
+    m_selectionMode = !m_selectionMode;
+    if (!m_selectionMode) {
+        m_checkedIds.clear();
+    }
+    updateBulkBar();
+    m_listView->reload();
+    return m_selectionMode;
 }
 
 void ThreadListPane::reload()
