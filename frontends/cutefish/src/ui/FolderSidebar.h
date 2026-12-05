@@ -4,10 +4,13 @@
 
 #include <ui/layout.h>
 #include <ui/list_view.h>
+#include <ui/menu.h>
 #include <ui/view.h>
+#include <ui/window.h>
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -19,6 +22,7 @@ struct FolderTreeNode
     int64_t folderId = 0;
     int64_t accountId = 0;
     std::string label;
+    std::string fullPath;
     std::string role;
     std::string collapseKey;
     int unreadCount = 0;
@@ -47,9 +51,15 @@ protected:
 private:
     void rebuildTree();
     void toggleCollapsed(const std::string& key);
+    void showContextMenu(const FolderTreeNode& node, const cutefish::ui::PointF& windowPos);
+    void showPromptDialog(const std::string& title,
+                          const std::string& initialValue,
+                          std::function<void(const std::string&)> onAccept);
 
     core::AppState& m_state;
     cutefish::ui::ListView* m_listView = nullptr;
+    std::unique_ptr<cutefish::ui::Menu> m_contextMenu;
+    std::unique_ptr<cutefish::ui::Window> m_promptWindow;
     std::vector<FolderTreeNode> m_nodes;
     std::unordered_set<std::string> m_collapsedKeys;
     int64_t m_selectedFolderId = 0;

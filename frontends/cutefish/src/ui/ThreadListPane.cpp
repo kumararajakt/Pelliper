@@ -1,6 +1,7 @@
 #include "ui/ThreadListPane.h"
 
 #include <base/event_loop.h>
+#include <ui/check_box.h>
 #include <ui/color_id.h>
 #include <ui/color_provider.h>
 #include <ui/label.h>
@@ -22,6 +23,15 @@ public:
         topRow->setSpacing(6);
         topRow->setLayoutHints({.fillWidth = true});
 
+        m_checkBox = topRow->addChild<cutefish::ui::CheckBox>();
+        m_checkBox->setVisible(false);
+        m_checkBox->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+        m_checkBox->onToggled = [this](bool) {
+            if (onToggleChecked) {
+                onToggleChecked();
+            }
+        };
+
         m_senderLabel = topRow->addChild<cutefish::ui::Label>();
         m_senderLabel->setFontSize(13);
         m_senderLabel->setElide(cutefish::ui::Label::Elide::Right);
@@ -41,10 +51,12 @@ public:
         m_snippetLabel->setLayoutHints({.fillWidth = true});
     }
 
-    void bind(const core::MessageSummary& msg, bool selected, bool showSnippet)
+    void bind(const core::MessageSummary& msg, bool selected, bool showSnippet, bool selectionMode, bool checked)
     {
         m_selected = selected;
         m_unread = !msg.isRead;
+        m_checkBox->setVisible(selectionMode);
+        m_checkBox->setChecked(checked);
 
         const std::string& sender = msg.fromName.empty() ? msg.fromAddr : msg.fromName;
         m_senderLabel->setText(sender.empty() ? "(Unknown Sender)" : sender);
@@ -75,6 +87,7 @@ public:
 
     bool acceptsPointer() const override { return true; }
     std::function<void()> onActivated;
+    std::function<void()> onToggleChecked;
 
 protected:
     void paint(cutefish::ui::Painter& painter) override
@@ -105,6 +118,7 @@ protected:
     }
 
 private:
+    cutefish::ui::CheckBox* m_checkBox = nullptr;
     cutefish::ui::Label* m_senderLabel = nullptr;
     cutefish::ui::Label* m_starLabel = nullptr;
     cutefish::ui::Label* m_subjectLabel = nullptr;
@@ -124,10 +138,26 @@ ThreadListPane::ThreadListPane(core::AppState& state, core::SettingsStore& setti
     topBar->setMargins({12, 10, 12, 8});
     topBar->setLayoutHints({.fillWidth = true});
 
-    m_titleLabel = topBar->addChild<cutefish::ui::Label>("Inbox");
+    auto* titleRow = topBar->addChild<cutefish::ui::Row>();
+    titleRow->setSpacing(8);
+    titleRow->setLayoutHints({.fillWidth = true});
+
+    m_titleLabel = titleRow->addChild<cutefish::ui::Label>("Inbox");
     m_titleLabel->setFontSize(16);
     m_titleLabel->setWeight(700);
-    m_titleLabel->setLayoutHints({.fillWidth = true});
+    m_titleLabel->setLayoutHints({.fillWidth = true, .alignment = cutefish::ui::Alignment::Center});
+
+    m_selectBtn = titleRow->addChild<cutefish::ui::Button>("Select");
+    m_selectBtn->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+    m_selectBtn->onClicked = [this]() {
+        m_selectionMode = !m_selectionMode;
+        if (!m_selectionMode) {
+            m_checkedIds.clear();
+        }
+        m_selectBtn->setText(m_selectionMode ? "Done" : "Select");
+        updateBulkBar();
+        m_listView->reload();
+    };
 
     m_searchField = topBar->addChild<cutefish::ui::SearchField>("Search mail…");
     m_searchField->setLayoutHints({.fillWidth = true});
@@ -155,10 +185,35 @@ ThreadListPane::ThreadListPane(core::AppState& state, core::SettingsStore& setti
         }
         auto* item = static_cast<MessageRowView*>(view);
         const auto& msg = m_state.messages()[row];
-        item->bind(msg, msg.id == m_selectedMessageId, m_settings.data().showBodyPreview);
+        const bool checked = m_checkedIds.contains(msg.id);
+        item->bind(msg, msg.id == m_selectedMessageId, m_settings.data().showBodyPreview,
+                   m_selectionMode, checked);
+        item->onToggleChecked = [this, messageId = msg.id]() {
+            if (auto* loop = cutefish::base::EventLoop::current()) {
+                loop->post([this, messageId]() {
+                    if (m_checkedIds.contains(messageId)) {
+                        m_checkedIds.erase(messageId);
+                    } else {
+                        m_checkedIds.insert(messageId);
+                    }
+                    updateBulkBar();
+                    m_listView->reload();
+                });
+            }
+        };
         item->onActivated = [this, accountId = msg.accountId, messageId = msg.id]() {
             if (auto* loop = cutefish::base::EventLoop::current()) {
                 loop->post([this, accountId, messageId]() {
+                    if (m_selectionMode) {
+                        if (m_checkedIds.contains(messageId)) {
+                            m_checkedIds.erase(messageId);
+                        } else {
+                            m_checkedIds.insert(messageId);
+                        }
+                        updateBulkBar();
+                        m_listView->reload();
+                        return;
+                    }
                     m_selectedMessageId = messageId;
                     m_listView->reload();
                     if (onMessageSelected) {
@@ -168,6 +223,81 @@ ThreadListPane::ThreadListPane(core::AppState& state, core::SettingsStore& setti
             }
         };
     };
+
+    m_bulkBar = addChild<cutefish::ui::Row>();
+    m_bulkBar->setSpacing(6);
+    m_bulkBar->setMargins({10, 6, 10, 8});
+    m_bulkBar->setLayoutHints({.fillWidth = true});
+    m_bulkBar->setVisible(false);
+
+    m_bulkCountLabel = m_bulkBar->addChild<cutefish::ui::Label>();
+    m_bulkCountLabel->setFontSize(12);
+    m_bulkCountLabel->setLayoutHints({.fillWidth = true, .alignment = cutefish::ui::Alignment::Center});
+
+    auto* bulkReadBtn = m_bulkBar->addChild<cutefish::ui::Button>("Read");
+    bulkReadBtn->onClicked = [this]() {
+        const auto ids = std::vector<int64_t>(m_checkedIds.begin(), m_checkedIds.end());
+        for (int64_t id : ids) {
+            for (const auto& m : m_state.messages()) {
+                if (m.id == id) {
+                    m_state.setMessageFlags(m.accountId, id, "is_read", true);
+                    break;
+                }
+            }
+        }
+        m_checkedIds.clear();
+        updateBulkBar();
+    };
+
+    auto* bulkStarBtn = m_bulkBar->addChild<cutefish::ui::Button>("Star");
+    bulkStarBtn->onClicked = [this]() {
+        const auto ids = std::vector<int64_t>(m_checkedIds.begin(), m_checkedIds.end());
+        for (int64_t id : ids) {
+            for (const auto& m : m_state.messages()) {
+                if (m.id == id) {
+                    m_state.setMessageFlags(m.accountId, id, "is_starred", true);
+                    break;
+                }
+            }
+        }
+        m_checkedIds.clear();
+        updateBulkBar();
+    };
+
+    auto* bulkArchiveBtn = m_bulkBar->addChild<cutefish::ui::Button>("Archive");
+    bulkArchiveBtn->onClicked = [this]() {
+        const auto ids = std::vector<int64_t>(m_checkedIds.begin(), m_checkedIds.end());
+        for (int64_t id : ids) {
+            m_state.archiveMessage(id);
+        }
+        m_checkedIds.clear();
+        updateBulkBar();
+    };
+
+    auto* bulkDeleteBtn = m_bulkBar->addChild<cutefish::ui::Button>("Delete");
+    bulkDeleteBtn->onClicked = [this]() {
+        const auto ids = std::vector<int64_t>(m_checkedIds.begin(), m_checkedIds.end());
+        for (int64_t id : ids) {
+            for (const auto& m : m_state.messages()) {
+                if (m.id == id) {
+                    m_state.deleteMessage(m.accountId, id);
+                    break;
+                }
+            }
+        }
+        m_checkedIds.clear();
+        updateBulkBar();
+    };
+}
+
+void ThreadListPane::updateBulkBar()
+{
+    const bool show = !m_checkedIds.empty();
+    m_bulkBar->setVisible(show);
+    if (show) {
+        m_bulkCountLabel->setText(std::to_string(m_checkedIds.size()) + " selected");
+    }
+    requestLayout();
 }
 
 void ThreadListPane::setFolderTitle(const std::string& title)

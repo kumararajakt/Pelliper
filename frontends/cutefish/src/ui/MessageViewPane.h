@@ -35,6 +35,7 @@ private:
     cutefish::ui::Label* m_metaLabel = nullptr;
     cutefish::ui::Button* m_readBtn = nullptr;
     cutefish::ui::Button* m_starBtn = nullptr;
+    cutefish::ui::Button* m_archiveBtn = nullptr;
     cutefish::ui::Button* m_deleteBtn = nullptr;
     cutefish::ui::ScrollView* m_bodyScroll = nullptr;
     html::HtmlCanvasView* m_htmlView = nullptr;

@@ -14,14 +14,11 @@ namespace {
 class TrayItemView : public cutefish::ui::Row
 {
 public:
-    explicit TrayItemView(cutefish::ui::Icon* icon, cutefish::ui::Label* label)
+    explicit TrayItemView(cutefish::ui::Icon* icon)
         : m_icon(icon)
-        , m_label(label)
     {
-        setSpacing(4);
         setMargins({6, 0, 6, 0});
         addChild(std::unique_ptr<cutefish::ui::View>(m_icon));
-        addChild(std::unique_ptr<cutefish::ui::View>(m_label));
     }
 
     bool acceptsPointer() const override { return true; }
@@ -37,7 +34,6 @@ protected:
 
 private:
     cutefish::ui::Icon* m_icon = nullptr;
-    cutefish::ui::Label* m_label = nullptr;
 };
 
 } // namespace
@@ -192,7 +188,6 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
 
     m_state.onFoldersChanged = [this]() {
         m_folderSidebar->reload();
-        updateTrayUnreadCount();
     };
 
     m_state.onMessagesChanged = [this]() {
@@ -302,13 +297,7 @@ void MainWindow::setupStatusItem()
     auto* icon = new cutefish::ui::Icon("pelliper-mail", 16);
     icon->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
 
-    m_trayUnreadLabel = new cutefish::ui::Label();
-    m_trayUnreadLabel->setFontSize(12);
-    m_trayUnreadLabel->setWeight(600);
-    m_trayUnreadLabel->setVisible(false);
-    m_trayUnreadLabel->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
-
-    auto trayView = std::make_unique<TrayItemView>(icon, m_trayUnreadLabel);
+    auto trayView = std::make_unique<TrayItemView>(icon);
     auto* trayViewPtr = trayView.get();
 
     auto updateColors = [this, icon]() {
@@ -317,9 +306,6 @@ void MainWindow::setupStatusItem()
         }
         const auto fg = m_statusItem->foregroundColor();
         icon->setColor(cutefish::ui::ColorRecipe(fg));
-        if (m_trayUnreadLabel) {
-            m_trayUnreadLabel->setColor(cutefish::ui::ColorRecipe(fg));
-        }
     };
     updateColors();
 
@@ -339,28 +325,6 @@ void MainWindow::setupStatusItem()
     m_window.onCloseRequested = [this]() {
         m_window.minimize();
     };
-}
-
-void MainWindow::updateTrayUnreadCount()
-{
-    if (!m_statusItem || !m_trayUnreadLabel) {
-        return;
-    }
-    int inboxUnread = 0;
-    for (const auto& folder : m_state.folders()) {
-        if (folder.role == "inbox") {
-            inboxUnread += folder.unreadCount;
-        }
-    }
-    if (inboxUnread > 0) {
-        const std::string text = std::to_string(inboxUnread);
-        m_trayUnreadLabel->setText(text);
-        m_trayUnreadLabel->setVisible(true);
-        m_statusItem->setWidth(32.0 + text.size() * 7.5);
-    } else {
-        m_trayUnreadLabel->setVisible(false);
-        m_statusItem->setWidth(28);
-    }
 }
 
 void MainWindow::updateAccountViewState()

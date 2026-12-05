@@ -1,10 +1,14 @@
 #include "ui/FolderSidebar.h"
 
 #include <base/event_loop.h>
+#include <ui/button.h>
 #include <ui/color_id.h>
 #include <ui/color_provider.h>
+#include <ui/dialog_window.h>
 #include <ui/label.h>
 #include <ui/painter.h>
+#include <ui/text_field.h>
+#include <ui/window_header.h>
 
 #include <algorithm>
 #include <cctype>
@@ -152,6 +156,7 @@ public:
 
     bool acceptsPointer() const override { return true; }
     std::function<void()> onActivated;
+    std::function<void(cutefish::ui::PointF windowPos)> onContextMenu;
 
 protected:
     void paint(cutefish::ui::Painter& painter) override
@@ -165,8 +170,14 @@ protected:
         cutefish::ui::Row::paint(painter);
     }
 
-    void pointerPress(const cutefish::ui::PointerEvent&) override
+    void pointerPress(const cutefish::ui::PointerEvent& event) override
     {
+        if (event.button == cutefish::ui::MouseButton::Right) {
+            if (onContextMenu) {
+                onContextMenu(mapToWindow(event.position));
+            }
+            return;
+        }
         if (onActivated) {
             onActivated();
         }
@@ -226,7 +237,129 @@ FolderSidebar::FolderSidebar(core::AppState& state)
                 });
             }
         };
+        item->onContextMenu = [this, node](cutefish::ui::PointF windowPos) {
+            showContextMenu(node, windowPos);
+        };
     };
+}
+
+void FolderSidebar::showPromptDialog(const std::string& title,
+                                     const std::string& initialValue,
+                                     std::function<void(const std::string&)> onAccept)
+{
+    m_promptWindow = std::make_unique<cutefish::ui::Window>();
+    m_promptWindow->setTitle(title);
+    m_promptWindow->resize({360, 150});
+    m_promptWindow->setMinimumSize({320, 140});
+    if (window()) {
+        m_promptWindow->setTransientParent(window(), true);
+    }
+    auto closePrompt = [this]() {
+        if (auto* loop = cutefish::base::EventLoop::current()) {
+            loop->post([this]() { m_promptWindow.reset(); });
+        } else {
+            m_promptWindow.reset();
+        }
+    };
+    m_promptWindow->onCloseRequested = closePrompt;
+
+    auto root = std::make_unique<cutefish::ui::Column>();
+    auto* rootPtr = root.get();
+
+    auto* header = rootPtr->addChild<cutefish::ui::WindowHeader>(40);
+    header->setCloseOnly(true);
+    header->setLayoutHints({.fillWidth = true});
+    auto* headerContent = header->setContent<cutefish::ui::Row>();
+    headerContent->setMargins({8, 0, 12, 0});
+    auto* titleLbl = headerContent->addChild<cutefish::ui::Label>(title);
+    titleLbl->setWeight(600);
+    titleLbl->setMovesWindow(true);
+    titleLbl->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+
+    auto* body = rootPtr->addChild<cutefish::ui::Column>();
+    body->setSpacing(12);
+    body->setMargins({16, 12, 16, 14});
+    body->setLayoutHints({.fillWidth = true, .fillHeight = true});
+
+    auto* field = body->addChild<cutefish::ui::TextField>(initialValue);
+    field->setPlaceholder("Folder path");
+    field->setLayoutHints({.fillWidth = true});
+
+    auto* btnRow = body->addChild<cutefish::ui::Row>();
+    btnRow->setSpacing(8);
+    btnRow->setLayoutHints({.fillWidth = true});
+    btnRow->addStretch(1);
+
+    auto* cancelBtn = btnRow->addChild<cutefish::ui::Button>("Cancel");
+    cancelBtn->onClicked = closePrompt;
+
+    auto* okBtn = btnRow->addChild<cutefish::ui::DialogButton>("OK", true);
+    auto accept = [field, onAccept = std::move(onAccept), closePrompt]() {
+        if (onAccept && !field->text().empty()) {
+            onAccept(field->text());
+        }
+        closePrompt();
+    };
+    okBtn->onClicked = accept;
+    field->onAccepted = accept;
+
+    m_promptWindow->setContentView(std::move(root));
+    m_promptWindow->show();
+}
+
+void FolderSidebar::showContextMenu(const FolderTreeNode& node, const cutefish::ui::PointF& windowPos)
+{
+    if (!window()) {
+        return;
+    }
+
+    m_contextMenu = std::make_unique<cutefish::ui::Menu>();
+    bool hasItems = false;
+
+    if (node.folderId > 0) {
+        m_contextMenu->addItem("Mark Folder as Read", [this, id = node.folderId]() {
+            m_state.markFolderAsRead(id);
+        });
+        hasItems = true;
+    }
+
+    int64_t targetAccountId = node.accountId;
+    if (targetAccountId <= 0 && !m_state.accounts().empty()) {
+        targetAccountId = m_state.accounts().front().id;
+    }
+    if (targetAccountId > 0) {
+        m_contextMenu->addItem("New Folder…", [this, targetAccountId]() {
+            showPromptDialog("New Folder", {}, [this, targetAccountId](const std::string& path) {
+                m_state.createFolder(targetAccountId, path);
+            });
+        });
+        hasItems = true;
+    }
+
+    if (node.folderId > 0 && (node.role == "custom" || node.role.empty())) {
+        m_contextMenu->addItem("Rename Folder…", [this, id = node.folderId, path = node.fullPath]() {
+            showPromptDialog("Rename Folder", path, [this, id](const std::string& newPath) {
+                m_state.renameFolder(id, newPath);
+            });
+        });
+        m_contextMenu->addItem("Delete Folder", [this, id = node.folderId]() {
+            m_state.deleteFolder(id);
+        });
+        hasItems = true;
+    }
+
+    if (node.folderId > 0 && (node.role == "trash" || node.role == "spam")) {
+        m_contextMenu->addSeparator();
+        m_contextMenu->addItem(node.role == "trash" ? "Empty Trash" : "Empty Spam",
+                               [this, id = node.folderId]() {
+                                   m_state.emptyFolder(id);
+                               });
+        hasItems = true;
+    }
+
+    if (hasItems) {
+        m_contextMenu->popupAt(window(), windowPos);
+    }
 }
 
 void FolderSidebar::toggleCollapsed(const std::string& key)
@@ -373,6 +506,7 @@ void FolderSidebar::rebuildTree()
                 .folderId = f->id,
                 .accountId = f->accountId,
                 .label = parts.empty() ? (f->name.empty() ? f->fullPath : f->name) : parts.back(),
+                .fullPath = f->fullPath,
                 .role = f->role,
                 .collapseKey = hasChild ? folderKey : std::string{},
                 .unreadCount = f->unreadCount,

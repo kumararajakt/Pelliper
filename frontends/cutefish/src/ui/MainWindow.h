@@ -35,7 +35,6 @@ public:
 private:
     void setupMainMenu();
     void setupStatusItem();
-    void updateTrayUnreadCount();
     void updateAccountViewState();
     void openAccountSetup();
     void openComposer();
@@ -65,7 +64,6 @@ private:
     std::unique_ptr<cutefish::ui::Menu> m_trayMenu;
     size_t m_trayNewMsgIndex = 0;
     std::unique_ptr<cutefish::ui::StatusItem> m_statusItem;
-    cutefish::ui::Label* m_trayUnreadLabel = nullptr;
 
     std::unique_ptr<ComposerDialog> m_composerDialog;
     std::unique_ptr<AccountSetupDialog> m_accountSetupDialog;

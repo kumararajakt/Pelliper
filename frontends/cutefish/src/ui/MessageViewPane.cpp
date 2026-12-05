@@ -75,6 +75,14 @@ MessageViewPane::MessageViewPane(core::AppState& state)
         }
     };
 
+    m_archiveBtn = actionsRow->addChild<cutefish::ui::Button>("Archive");
+    m_archiveBtn->onClicked = [this]() {
+        const auto& msg = m_state.activeMessage().summary;
+        if (msg.id > 0) {
+            m_state.archiveMessage(msg.id);
+        }
+    };
+
     m_deleteBtn = actionsRow->addChild<cutefish::ui::Button>("Delete");
     m_deleteBtn->onClicked = [this]() {
         const auto& msg = m_state.activeMessage().summary;

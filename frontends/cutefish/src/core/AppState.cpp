@@ -318,6 +318,27 @@ void AppState::setMessageFlags(int64_t accountId, int64_t messageId, const std::
     }
 }
 
+void AppState::archiveMessage(int64_t messageId)
+{
+    JsonValue params = JsonValue::object({
+        {"message_id", JsonValue(messageId)},
+    });
+    m_client.sendRequest("message.archive", std::move(params));
+
+    std::erase_if(m_messages, [messageId](const MessageSummary& msg) {
+        return msg.id == messageId;
+    });
+    if (m_activeMessage.summary.id == messageId) {
+        m_activeMessage = MessageDetail{};
+        if (onActiveMessageChanged) {
+            onActiveMessageChanged();
+        }
+    }
+    if (onMessagesChanged) {
+        onMessagesChanged();
+    }
+}
+
 void AppState::deleteMessage(int64_t accountId, int64_t messageId)
 {
     JsonValue params = JsonValue::object({
@@ -338,6 +359,91 @@ void AppState::deleteMessage(int64_t accountId, int64_t messageId)
     if (onMessagesChanged) {
         onMessagesChanged();
     }
+}
+
+void AppState::markFolderAsRead(int64_t folderId)
+{
+    if (folderId <= 0) {
+        return;
+    }
+    m_client.sendRequest("folder.mark_all_read", JsonValue::object({{"folder_id", JsonValue(folderId)}}));
+    for (auto& folder : m_folders) {
+        if (folder.id == folderId) {
+            folder.unreadCount = 0;
+        }
+    }
+    if (m_activeFolderId == folderId) {
+        for (auto& msg : m_messages) {
+            msg.isRead = true;
+        }
+        if (onMessagesChanged) {
+            onMessagesChanged();
+        }
+    }
+    if (onFoldersChanged) {
+        onFoldersChanged();
+    }
+}
+
+void AppState::createFolder(int64_t accountId, const std::string& fullPath)
+{
+    if (accountId <= 0 || fullPath.empty()) {
+        return;
+    }
+    m_client.sendRequest("folder.create", JsonValue::object({
+        {"account_id", JsonValue(accountId)},
+        {"full_path", JsonValue(fullPath)},
+    }), [this](const JsonValue&, const JsonValue& error) {
+        if (error.isNull()) {
+            refreshFolders();
+        }
+    });
+}
+
+void AppState::renameFolder(int64_t folderId, const std::string& newPath)
+{
+    if (folderId <= 0 || newPath.empty()) {
+        return;
+    }
+    m_client.sendRequest("folder.rename", JsonValue::object({
+        {"folder_id", JsonValue(folderId)},
+        {"new_path", JsonValue(newPath)},
+    }), [this](const JsonValue&, const JsonValue& error) {
+        if (error.isNull()) {
+            refreshFolders();
+        }
+    });
+}
+
+void AppState::deleteFolder(int64_t folderId)
+{
+    if (folderId <= 0) {
+        return;
+    }
+    m_client.sendRequest("folder.delete", JsonValue::object({
+        {"folder_id", JsonValue(folderId)},
+    }), [this](const JsonValue&, const JsonValue& error) {
+        if (error.isNull()) {
+            refreshFolders();
+        }
+    });
+}
+
+void AppState::emptyFolder(int64_t folderId)
+{
+    if (folderId <= 0) {
+        return;
+    }
+    m_client.sendRequest("folder.empty", JsonValue::object({
+        {"folder_id", JsonValue(folderId)},
+    }), [this, folderId](const JsonValue&, const JsonValue& error) {
+        if (error.isNull()) {
+            refreshFolders();
+            if (m_activeFolderId == folderId) {
+                loadMessages(folderId);
+            }
+        }
+    });
 }
 
 void AppState::fetchAttachment(int64_t attachmentId,

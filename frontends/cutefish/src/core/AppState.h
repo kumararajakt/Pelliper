@@ -80,7 +80,13 @@ public:
     void openMessage(int64_t accountId, int64_t messageId);
     void searchMessages(const std::string& query, bool serverSearch = false);
     void setMessageFlags(int64_t accountId, int64_t messageId, const std::string& flag, bool value);
+    void archiveMessage(int64_t messageId);
     void deleteMessage(int64_t accountId, int64_t messageId);
+    void markFolderAsRead(int64_t folderId);
+    void createFolder(int64_t accountId, const std::string& fullPath);
+    void renameFolder(int64_t folderId, const std::string& newPath);
+    void deleteFolder(int64_t folderId);
+    void emptyFolder(int64_t folderId);
     void fetchAttachment(int64_t attachmentId,
                          std::function<void(const std::string& localPath, const std::string& error)> callback);
 
