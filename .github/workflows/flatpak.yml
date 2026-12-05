@@ -6,6 +6,9 @@ on:
       - '*'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   flatpak:
     name: Build Flatpak (x86_64)
@@ -48,3 +51,9 @@ jobs:
           bundle: com.pelliper.Pelliper.flatpak
           manifest-path: packaging/com.pelliper.Pelliper.json
           cache-key: flatpak-${{ hashFiles('packaging/com.pelliper.Pelliper.json', 'packaging/cargo-sources.json') }}
+
+      - name: Publish to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: com.pelliper.Pelliper.flatpak
