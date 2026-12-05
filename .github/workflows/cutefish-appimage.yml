@@ -45,7 +45,7 @@ jobs:
 
       - name: Build and install litehtml
         run: |
-          git clone --depth 1 https://github.com/litehtml/litehtml.git /tmp/litehtml
+          git clone --depth 1 --branch v0.10 https://github.com/litehtml/litehtml.git /tmp/litehtml
           cmake -S /tmp/litehtml -B /tmp/litehtml/build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr \
@@ -58,6 +58,9 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/cutefishos/cutefish-toolkit.git /tmp/cutefish-toolkit
           cd /tmp/cutefish-toolkit
+          # Ubuntu 24.04 ships libjxl 0.7, whose ICC profile functions take JxlPixelFormat* as arg 2
+          sed -i 's/JxlDecoderGetICCProfileSize(decoder.get(), JXL_COLOR_PROFILE_TARGET_DATA/JxlDecoderGetICCProfileSize(decoder.get(), nullptr, JXL_COLOR_PROFILE_TARGET_DATA/' src/ui/image_decoder.cpp
+          sed -i 's/JxlDecoderGetColorAsICCProfile(decoder.get(), JXL_COLOR_PROFILE_TARGET_DATA/JxlDecoderGetColorAsICCProfile(decoder.get(), nullptr, JXL_COLOR_PROFILE_TARGET_DATA/' src/ui/image_decoder.cpp
           ./scripts/fetch-skia.sh
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build
