@@ -148,19 +148,22 @@ void AppState::openMessage(int64_t accountId, int64_t messageId)
     });
 }
 
-void AppState::searchMessages(const std::string& query)
+void AppState::searchMessages(const std::string& query, bool serverSearch)
 {
     if (query.empty()) {
+        m_activeSearchId = 0;
         if (m_activeFolderId > 0) {
             loadMessages(m_activeFolderId);
         }
         return;
     }
 
+    m_activeSearchId++;
     JsonValue params = JsonValue::object({
         {"query", JsonValue(query)},
         {"limit", JsonValue(100)},
-        {"server_search", JsonValue(false)},
+        {"server_search", JsonValue(serverSearch)},
+        {"search_id", JsonValue(m_activeSearchId)},
     });
     if (m_activeFolderId > 0) {
         params.insert("folder_id", JsonValue(m_activeFolderId));
@@ -254,6 +257,112 @@ void AppState::fetchAttachment(int64_t attachmentId,
                          });
 }
 
+void AppState::sendMessage(int64_t accountId,
+                           const std::string& to,
+                           const std::string& cc,
+                           const std::string& subject,
+                           const std::string& bodyText,
+                           const std::vector<std::string>& attachmentPaths,
+                           std::function<void(const std::string& error)> callback)
+{
+    JsonValue attArray(JsonValue::Array{});
+    for (const auto& p : attachmentPaths) {
+        attArray.append(JsonValue(p));
+    }
+    JsonValue params = JsonValue::object({
+        {"account_id", JsonValue(accountId)},
+        {"to", JsonValue(to)},
+        {"cc", JsonValue(cc)},
+        {"subject", JsonValue(subject)},
+        {"body_text", JsonValue(bodyText)},
+        {"attachment_paths", std::move(attArray)},
+    });
+
+    m_client.sendRequest("message.send", std::move(params),
+                         [cb = std::move(callback)](const JsonValue&, const JsonValue& error) {
+                             if (cb) {
+                                 cb(error.isNull() ? std::string{} : error["message"].toString("Send failed"));
+                             }
+                         });
+}
+
+void AppState::saveDraft(int64_t draftId,
+                         int64_t accountId,
+                         const std::string& to,
+                         const std::string& cc,
+                         const std::string& subject,
+                         const std::string& bodyText,
+                         std::function<void(int64_t draftId, const std::string& error)> callback)
+{
+    JsonValue params = JsonValue::object({
+        {"account_id", JsonValue(accountId)},
+        {"to", JsonValue(to)},
+        {"cc", JsonValue(cc)},
+        {"subject", JsonValue(subject)},
+        {"body_text", JsonValue(bodyText)},
+    });
+    if (draftId > 0) {
+        params.insert("draft_id", JsonValue(draftId));
+    }
+
+    m_client.sendRequest("draft.save", std::move(params),
+                         [cb = std::move(callback)](const JsonValue& result, const JsonValue& error) {
+                             if (!cb) {
+                                 return;
+                             }
+                             if (!error.isNull()) {
+                                 cb(0, error["message"].toString("Draft save failed"));
+                                 return;
+                             }
+                             cb(result["draft_id"].toInt(), {});
+                         });
+}
+
+void AppState::autoconfigAccount(const std::string& email,
+                                 std::function<void(const JsonValue& result, const std::string& error)> callback)
+{
+    JsonValue params = JsonValue::object({
+        {"email", JsonValue(email)},
+    });
+    m_client.sendRequest("account.autoconfig", std::move(params),
+                         [cb = std::move(callback)](const JsonValue& result, const JsonValue& error) {
+                             if (cb) {
+                                 cb(result, error.isNull() ? std::string{} : error["message"].toString("Autoconfig failed"));
+                             }
+                         });
+}
+
+void AppState::addAccount(JsonValue params, std::function<void(const std::string& error)> callback)
+{
+    m_client.sendRequest("account.test_and_add", std::move(params),
+                         [this, cb = std::move(callback)](const JsonValue&, const JsonValue& error) {
+                             if (error.isNull()) {
+                                 refreshAccounts();
+                                 refreshFolders();
+                             }
+                             if (cb) {
+                                 cb(error.isNull() ? std::string{} : error["message"].toString("Account setup failed"));
+                             }
+                         });
+}
+
+void AppState::removeAccount(int64_t accountId, std::function<void(const std::string& error)> callback)
+{
+    JsonValue params = JsonValue::object({
+        {"account_id", JsonValue(accountId)},
+    });
+    m_client.sendRequest("account.remove", std::move(params),
+                         [this, cb = std::move(callback)](const JsonValue&, const JsonValue& error) {
+                             if (error.isNull()) {
+                                 refreshAccounts();
+                                 refreshFolders();
+                             }
+                             if (cb) {
+                                 cb(error.isNull() ? std::string{} : error["message"].toString("Remove failed"));
+                             }
+                         });
+}
+
 void AppState::handleNotification(std::string_view method, const JsonValue& params)
 {
     if (method == "sync.state_changed") {
@@ -290,9 +399,26 @@ void AppState::handleNotification(std::string_view method, const JsonValue& para
 
     if (method == "message.new") {
         const int64_t folderId = params["folder_id"].toInt();
+        const auto& summaries = params["summaries"].toArray();
         if (folderId == m_activeFolderId) {
-            for (const auto& entry : params["summaries"].toArray()) {
+            for (const auto& entry : summaries) {
                 m_messages.insert(m_messages.begin(), parseSummary(entry));
+            }
+            if (onMessagesChanged) {
+                onMessagesChanged();
+            }
+        }
+        if (onNewMessageNotification && !summaries.empty()) {
+            onNewMessageNotification(parseSummary(summaries.front()));
+        }
+        return;
+    }
+
+    if (method == "search.results_appended") {
+        const int searchId = static_cast<int>(params["search_id"].toInt());
+        if (searchId == m_activeSearchId) {
+            for (const auto& entry : params["summaries"].toArray()) {
+                m_messages.push_back(parseSummary(entry));
             }
             if (onMessagesChanged) {
                 onMessagesChanged();

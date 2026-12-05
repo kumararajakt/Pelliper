@@ -12,6 +12,7 @@ add_library(pelliper-cutefish-core STATIC
     src/core/UnixSocketClient.cpp
     src/core/SettingsStore.cpp
     src/core/AppState.cpp
+    src/core/DbusNotifier.cpp
 )
 
 target_include_directories(pelliper-cutefish-core PUBLIC
@@ -28,6 +29,9 @@ add_executable(pelliper-cutefish
     src/ui/FolderSidebar.cpp
     src/ui/ThreadListPane.cpp
     src/ui/MessageViewPane.cpp
+    src/ui/ComposerDialog.cpp
+    src/ui/AccountSetupDialog.cpp
+    src/ui/SettingsDialog.cpp
     src/ui/MainWindow.cpp
 )
 

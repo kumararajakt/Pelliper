@@ -75,11 +75,32 @@ public:
     void refreshFolders();
     void loadMessages(int64_t folderId, int limit = 50, int offset = 0);
     void openMessage(int64_t accountId, int64_t messageId);
-    void searchMessages(const std::string& query);
+    void searchMessages(const std::string& query, bool serverSearch = false);
     void setMessageFlags(int64_t accountId, int64_t messageId, const std::string& flag, bool value);
     void deleteMessage(int64_t accountId, int64_t messageId);
     void fetchAttachment(int64_t attachmentId,
                          std::function<void(const std::string& localPath, const std::string& error)> callback);
+
+    void sendMessage(int64_t accountId,
+                     const std::string& to,
+                     const std::string& cc,
+                     const std::string& subject,
+                     const std::string& bodyText,
+                     const std::vector<std::string>& attachmentPaths,
+                     std::function<void(const std::string& error)> callback);
+    void saveDraft(int64_t draftId,
+                   int64_t accountId,
+                   const std::string& to,
+                   const std::string& cc,
+                   const std::string& subject,
+                   const std::string& bodyText,
+                   std::function<void(int64_t draftId, const std::string& error)> callback);
+    void autoconfigAccount(const std::string& email,
+                           std::function<void(const cutefish::base::json::Value& result, const std::string& error)> callback);
+    void addAccount(cutefish::base::json::Value params,
+                    std::function<void(const std::string& error)> callback);
+    void removeAccount(int64_t accountId,
+                       std::function<void(const std::string& error)> callback);
 
     const std::vector<AccountInfo>& accounts() const { return m_accounts; }
     const std::vector<FolderInfo>& folders() const { return m_folders; }
@@ -90,6 +111,7 @@ public:
     std::function<void()> onFoldersChanged;
     std::function<void()> onMessagesChanged;
     std::function<void()> onActiveMessageChanged;
+    std::function<void(const MessageSummary& msg)> onNewMessageNotification;
 
 private:
     void handleNotification(std::string_view method, const cutefish::base::json::Value& params);
@@ -102,6 +124,7 @@ private:
     std::vector<MessageSummary> m_messages;
     MessageDetail m_activeMessage;
     int64_t m_activeFolderId = 0;
+    int m_activeSearchId = 0;
 };
 
 } // namespace pelliper::core

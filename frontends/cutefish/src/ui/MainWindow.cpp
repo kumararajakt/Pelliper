@@ -54,12 +54,21 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
         .preferredWidth = 260,
     });
     m_searchField->onAccepted = [this]() {
-        m_state.searchMessages(m_searchField->text());
+        m_state.searchMessages(m_searchField->text(), true);
     };
     m_searchField->onTextEdited = [this]() {
         if (m_searchField->text().empty()) {
-            m_state.searchMessages({});
+            m_state.searchMessages({}, false);
         }
+    };
+
+    auto* composeBtn = headerContent->addChild<cutefish::ui::Button>("Compose");
+    composeBtn->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+    composeBtn->onClicked = [this]() {
+        if (!m_composerDialog) {
+            m_composerDialog = std::make_unique<ComposerDialog>(m_state, &m_window);
+        }
+        m_composerDialog->openNew();
     };
 
     auto* syncBtn = headerContent->addChild<cutefish::ui::Button>("Sync");
@@ -70,6 +79,24 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
         if (m_folderSidebar && m_folderSidebar->selectedFolderId() > 0) {
             m_state.loadMessages(m_folderSidebar->selectedFolderId());
         }
+    };
+
+    auto* settingsBtn = headerContent->addChild<cutefish::ui::Button>("Settings");
+    settingsBtn->setLayoutHints({.alignment = cutefish::ui::Alignment::Center});
+    settingsBtn->onClicked = [this]() {
+        if (!m_settingsDialog) {
+            m_settingsDialog = std::make_unique<SettingsDialog>(m_state, m_settings, &m_window);
+            m_settingsDialog->onAddAccountRequested = [this]() {
+                if (!m_accountSetupDialog) {
+                    m_accountSetupDialog = std::make_unique<AccountSetupDialog>(m_state, &m_window);
+                }
+                m_accountSetupDialog->open();
+            };
+            m_settingsDialog->onSettingsChanged = [this]() {
+                m_threadListPane->reload();
+            };
+        }
+        m_settingsDialog->open();
     };
 
     // 3-pane split body
@@ -149,6 +176,20 @@ MainWindow::MainWindow(core::UnixSocketClient& client,
 
     m_state.onActiveMessageChanged = [this]() {
         m_messageViewPane->reload();
+    };
+
+    m_messageViewPane->onReplyRequested = [this](const core::MessageDetail& msg, bool replyAll) {
+        if (!m_composerDialog) {
+            m_composerDialog = std::make_unique<ComposerDialog>(m_state, &m_window);
+        }
+        m_composerDialog->openReply(msg, replyAll);
+    };
+
+    m_messageViewPane->onForwardRequested = [this](const core::MessageDetail& msg) {
+        if (!m_composerDialog) {
+            m_composerDialog = std::make_unique<ComposerDialog>(m_state, &m_window);
+        }
+        m_composerDialog->openForward(msg);
     };
 }
 

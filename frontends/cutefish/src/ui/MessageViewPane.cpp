@@ -79,6 +79,27 @@ MessageViewPane::MessageViewPane(core::AppState& state)
         }
     };
 
+    auto* replyBtn = actionsRow->addChild<cutefish::ui::Button>("Reply");
+    replyBtn->onClicked = [this]() {
+        if (m_state.activeMessage().summary.id > 0 && onReplyRequested) {
+            onReplyRequested(m_state.activeMessage(), false);
+        }
+    };
+
+    auto* replyAllBtn = actionsRow->addChild<cutefish::ui::Button>("Reply All");
+    replyAllBtn->onClicked = [this]() {
+        if (m_state.activeMessage().summary.id > 0 && onReplyRequested) {
+            onReplyRequested(m_state.activeMessage(), true);
+        }
+    };
+
+    auto* forwardBtn = actionsRow->addChild<cutefish::ui::Button>("Forward");
+    forwardBtn->onClicked = [this]() {
+        if (m_state.activeMessage().summary.id > 0 && onForwardRequested) {
+            onForwardRequested(m_state.activeMessage());
+        }
+    };
+
     m_remoteBanner = addChild<cutefish::ui::Row>();
     m_remoteBanner->setSpacing(10);
     m_remoteBanner->setMargins({16, 6, 16, 6});

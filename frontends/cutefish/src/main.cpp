@@ -1,4 +1,5 @@
 #include "core/AppState.h"
+#include "core/DbusNotifier.h"
 #include "core/SettingsStore.h"
 #include "core/UnixSocketClient.h"
 #include "ui/MainWindow.h"
@@ -113,6 +114,11 @@ int main(int argc, char** argv)
     pelliper::core::SettingsStore settings;
     pelliper::core::UnixSocketClient client(&app.loop());
     pelliper::core::AppState state(client, settings);
+    pelliper::core::DbusNotifier notifier(app.sessionBus());
+
+    state.onNewMessageNotification = [&](const pelliper::core::MessageSummary& msg) {
+        notifier.notifyNewMessage(msg);
+    };
 
     pelliper::ui::MainWindow window(client, state, settings);
     window.show();

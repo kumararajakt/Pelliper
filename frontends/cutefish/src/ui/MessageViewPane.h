@@ -20,6 +20,9 @@ public:
 
     void reload();
 
+    std::function<void(const core::MessageDetail& msg, bool replyAll)> onReplyRequested;
+    std::function<void(const core::MessageDetail& msg)> onForwardRequested;
+
 protected:
     void paint(cutefish::ui::Painter& painter) override;
 
