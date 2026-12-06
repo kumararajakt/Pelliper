@@ -77,6 +77,8 @@ ColumnLayout {
             path = "<path d='M3 4h5M3 7.5h4M3 11h3M11.5 3.5v9M9.5 10.5l2 2 2-2' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
         } else if (name === "sort-asc") {
             path = "<path d='M3 4h5M3 7.5h4M3 11h3M11.5 12.5v-9M9.5 5.5l2-2 2 2' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else if (name === "attachment") {
+            path = "<path d='M11.5 4.8l-5.2 5.2a1.8 1.8 0 0 1-2.5-2.5l5.8-5.8a2.8 2.8 0 0 1 4 4L7.4 11.9a3.8 3.8 0 0 1-5.4-5.4l4.8-4.8' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
         }
         return "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>" + path + "</svg>"
     }
@@ -987,6 +989,18 @@ ColumnLayout {
                                     opacity: msgDelegate.highlighted ? 1.0 : (model.unread ? 1.0 : 0.85)
                                     maximumLineCount: 1
                                     elide: Text.ElideRight
+                                }
+                                Image {
+                                    visible: model.hasAttachments
+                                    Layout.preferredWidth: 13
+                                    Layout.preferredHeight: 13
+                                    Layout.alignment: Qt.AlignVCenter
+                                    sourceSize.width: 26
+                                    sourceSize.height: 26
+                                    source: listPane.listIconSvg(
+                                        "attachment",
+                                        msgDelegate.highlighted ? Theme.highlightedTextColor : Theme.disabledTextColor
+                                    )
                                 }
                                 Rectangle {
                                     visible: model.threadCount > 1
