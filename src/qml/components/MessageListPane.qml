@@ -32,6 +32,14 @@ ColumnLayout {
         searchField.forceActiveFocus()
     }
 
+    function searchFor(query) {
+        searchField.text = query
+        searchDebounce.stop()
+        serverSearchDebounce.stop()
+        messageList.resetScrollOnNextReset = true
+        threadListModel.search(query, listPane.activeFolderId, false, listPane.activeFolderRole)
+    }
+
     function avatarInitials(name) {
         const cleaned = (name || "?").replace(/["<>]/g, "").trim()
         if (cleaned.length === 0) return "?"

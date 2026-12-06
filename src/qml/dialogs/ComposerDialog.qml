@@ -89,14 +89,14 @@ Controls.Dialog {
         }
     }
 
-    function openCompose(accId) {
+    function openCompose(accId, initialTo) {
         accountId = defaultAccountId(accId)
         syncFromCombo()
         draftId = 0
         dirty = false
         draftStatusText = ""
         title = qsTr("New Message")
-        toField.text = ""
+        toField.text = initialTo || ""
         ccField.text = ""
         bccField.text = ""
         showCcBcc = false
@@ -104,7 +104,11 @@ Controls.Dialog {
         bodyArea.text = signatureForAccount(accountId)
         attachmentsList = []
         open()
-        toField.forceActiveFocus()
+        if (toField.text.length > 0) {
+            subjectField.forceActiveFocus()
+        } else {
+            toField.forceActiveFocus()
+        }
     }
 
     function openReply(accId, senderAddr, senderName, subj, dateStr, origBody) {

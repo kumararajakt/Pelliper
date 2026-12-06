@@ -18,6 +18,7 @@ Controls.Page {
     signal replyRequested()
     signal replyAllRequested()
     signal forwardRequested()
+    signal composeToRequested(string address)
 
     title: qsTr("Inbox")
     padding: 0
@@ -77,6 +78,8 @@ Controls.Page {
             onReplyRequested: mainPage.replyRequested()
             onReplyAllRequested: mainPage.replyAllRequested()
             onForwardRequested: mainPage.forwardRequested()
+            onComposeToRequested: (address) => mainPage.composeToRequested(address)
+            onSearchAddressRequested: (address) => messageListPane.searchFor(address)
         }
     }
 }

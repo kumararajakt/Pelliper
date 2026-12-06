@@ -20,6 +20,7 @@ class MessageController : public QObject
     Q_PROPERTY(QString senderAddress READ senderAddress NOTIFY messageChanged)
     Q_PROPERTY(QString toText READ toText NOTIFY messageChanged)
     Q_PROPERTY(QString ccText READ ccText NOTIFY messageChanged)
+    Q_PROPERTY(QString bccText READ bccText NOTIFY messageChanged)
     Q_PROPERTY(QString dateText READ dateText NOTIFY messageChanged)
     Q_PROPERTY(QString textPlain READ textPlain NOTIFY messageChanged)
     Q_PROPERTY(QString textHtml READ textHtml NOTIFY messageChanged)
@@ -40,6 +41,7 @@ public:
     QString senderAddress() const { return m_senderAddress; }
     QString toText() const { return m_toText; }
     QString ccText() const { return m_ccText; }
+    QString bccText() const { return m_bccText; }
     QString dateText() const { return m_dateText; }
     QString textPlain() const { return m_textPlain; }
     QString textHtml() const { return m_textHtml; }
@@ -114,6 +116,7 @@ private:
     QString m_senderAddress;
     QString m_toText;
     QString m_ccText;
+    QString m_bccText;
     QString m_dateText;
     QString m_textPlain;
     QString m_rawTextHtml;

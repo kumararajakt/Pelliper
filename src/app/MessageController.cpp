@@ -331,6 +331,7 @@ void MessageController::onResponse(int id, const QJsonObject &result, const QJso
     extractFirstAddress(m.value(QStringLiteral("from_json")).toString(), m_senderName, m_senderAddress);
     m_toText = formatAddressList(m.value(QStringLiteral("to_json")).toString());
     m_ccText = formatAddressList(m.value(QStringLiteral("cc_json")).toString());
+    m_bccText = formatAddressList(m.value(QStringLiteral("bcc_json")).toString());
 
     const qint64 ts = m.value(QStringLiteral("date_ts")).toInteger();
     m_dateText = ts > 0 ? QDateTime::fromSecsSinceEpoch(ts).toString(QStringLiteral("ddd, MMM d, yyyy h:mm AP")) : QString();

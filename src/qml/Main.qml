@@ -281,6 +281,7 @@ Controls.ApplicationWindow {
                 messageController.textPlain,
                 messageController.attachments
             )
+            onComposeToRequested: (address) => composerDialog.openCompose(messageController.accountId, address)
         }
     }
 
