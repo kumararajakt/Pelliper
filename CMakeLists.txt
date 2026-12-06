@@ -37,11 +37,6 @@ ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
 
 add_subdirectory(src)
 
-option(BUILD_CUTEFISH_FRONTEND "Build native Cutefish Toolkit frontend" OFF)
-if(BUILD_CUTEFISH_FRONTEND)
-    add_subdirectory(frontends/cutefish)
-endif()
-
 # Optional convenience target to build the Rust daemon submodule
 find_program(CARGO_EXECUTABLE cargo)
 if(CARGO_EXECUTABLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/daemon/Cargo.toml")
