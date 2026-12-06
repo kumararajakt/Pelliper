@@ -66,6 +66,9 @@ void ThreadListModel::search(const QString &query, qint64 folderId, bool serverS
     m_lastQuery = query;
     m_lastFolderId = folderId;
     m_lastFolderRole = folderRole;
+    m_currentLimit = 100;
+    m_hasMore = true;
+    m_loadingMore = false;
     ++m_activeSearchId;
     const bool wantServer = serverSearch && !query.trimmed().isEmpty();
     if (m_searchingServer != wantServer) {
@@ -80,10 +83,56 @@ void ThreadListModel::search(const QString &query, qint64 folderId, bool serverS
         params.insert(QStringLiteral("folder_role"), folderRole);
     }
     params.insert(QStringLiteral("query"), query);
-    params.insert(QStringLiteral("limit"), 100);
+    params.insert(QStringLiteral("limit"), m_currentLimit);
     params.insert(QStringLiteral("server_search"), wantServer);
     params.insert(QStringLiteral("search_id"), m_activeSearchId);
     m_searchReqId = m_client->sendRequest(QStringLiteral("message.search"), params);
+}
+
+void ThreadListModel::loadMore()
+{
+    if (!m_hasMore || m_loadingMore || m_searchReqId != -1) {
+        return;
+    }
+    m_loadingMore = true;
+    m_currentLimit += 100;
+
+    QJsonObject params;
+    if (m_lastFolderId > 0) {
+        params.insert(QStringLiteral("folder_id"), m_lastFolderId);
+    } else if (!m_lastFolderRole.isEmpty()) {
+        params.insert(QStringLiteral("folder_role"), m_lastFolderRole);
+    }
+    params.insert(QStringLiteral("query"), m_lastQuery);
+    params.insert(QStringLiteral("limit"), m_currentLimit);
+    params.insert(QStringLiteral("server_search"), false);
+    params.insert(QStringLiteral("search_id"), m_activeSearchId);
+    m_searchReqId = m_client->sendRequest(QStringLiteral("message.search"), params);
+}
+
+void ThreadListModel::setSortOrder(const QString &sortOrder)
+{
+    if (m_sortOrder == sortOrder) {
+        return;
+    }
+    m_sortOrder = sortOrder;
+    if (m_items.isEmpty()) {
+        return;
+    }
+    beginResetModel();
+    std::sort(m_items.begin(), m_items.end(), [this](const ThreadItem &a, const ThreadItem &b) {
+        if (m_sortOrder == QStringLiteral("oldest")) {
+            return a.dateTs < b.dateTs;
+        }
+        if (m_sortOrder == QStringLiteral("largest")) {
+            return a.sizeBytes > b.sizeBytes;
+        }
+        if (m_sortOrder == QStringLiteral("smallest")) {
+            return a.sizeBytes < b.sizeBytes;
+        }
+        return a.dateTs > b.dateTs;
+    });
+    endResetModel();
 }
 
 void ThreadListModel::requestBody(qint64 accountId, qint64 messageId)
@@ -143,19 +192,22 @@ void ThreadListModel::updateFlagsOptimistic(qint64 messageId, bool unread, bool 
 
 void ThreadListModel::onResponse(int id, const QJsonObject &result, const QJsonObject &error)
 {
-    if (id != m_searchReqId || !error.isEmpty()) {
+    if (id != m_searchReqId) {
         return;
     }
     m_searchReqId = -1;
+    const bool wasLoadingMore = m_loadingMore;
+    m_loadingMore = false;
+    if (!error.isEmpty()) {
+        return;
+    }
 
     const QJsonArray arr = result.value(QStringLiteral("messages")).toArray();
-    beginResetModel();
-    m_items.clear();
-    m_items.reserve(arr.size());
-    for (const auto &v : arr) {
-        const QJsonObject m = v.toObject();
+    m_hasMore = (arr.size() >= m_currentLimit);
+
+    auto makeItem = [](const QJsonObject &m) {
         const int flags = m.value(QStringLiteral("flags_bitmask")).toInt();
-        m_items.append(ThreadItem{
+        return ThreadItem{
             m.value(QStringLiteral("id")).toInteger(),
             m.value(QStringLiteral("account_id")).toInteger(),
             m.value(QStringLiteral("folder_id")).toInteger(),
@@ -164,12 +216,32 @@ void ThreadListModel::onResponse(int id, const QJsonObject &result, const QJsonO
             m.value(QStringLiteral("subject")).toString(),
             m.value(QStringLiteral("snippet")).toString(),
             formatTimestamp(m.value(QStringLiteral("date_ts")).toInteger()),
+            m.value(QStringLiteral("date_ts")).toInteger(),
+            m.value(QStringLiteral("size_bytes")).toInteger(),
             (flags & 1) == 0,
             (flags & 2) != 0,
             m.value(QStringLiteral("has_attachments")).toBool(),
             m.value(QStringLiteral("body_synced")).toBool(),
             qMax(1, m.value(QStringLiteral("thread_count")).toInt(1))
-        });
+        };
+    };
+
+    if (wasLoadingMore && arr.size() > m_items.size()) {
+        const int startRow = m_items.size();
+        beginInsertRows(QModelIndex(), startRow, arr.size() - 1);
+        m_items.reserve(arr.size());
+        for (int i = startRow; i < arr.size(); ++i) {
+            m_items.append(makeItem(arr.at(i).toObject()));
+        }
+        endInsertRows();
+        return;
+    }
+
+    beginResetModel();
+    m_items.clear();
+    m_items.reserve(arr.size());
+    for (const auto &v : arr) {
+        m_items.append(makeItem(v.toObject()));
     }
     endResetModel();
 }
@@ -209,6 +281,8 @@ void ThreadListModel::onNotification(const QString &method, const QJsonObject &p
                     m.value(QStringLiteral("subject")).toString(),
                     m.value(QStringLiteral("snippet")).toString(),
                     formatTimestamp(m.value(QStringLiteral("date_ts")).toInteger()),
+                    m.value(QStringLiteral("date_ts")).toInteger(),
+                    m.value(QStringLiteral("size_bytes")).toInteger(),
                     (flags & 1) == 0,
                     (flags & 2) != 0,
                     m.value(QStringLiteral("has_attachments")).toBool(),

@@ -147,6 +147,42 @@ void FolderModel::toggleCollapsed(const QString &key)
     rebuildProjection();
 }
 
+int FolderModel::totalCountFor(qint64 folderId, const QString &folderRole) const
+{
+    int total = 0;
+    for (const auto &v : m_rawFolders) {
+        const QJsonObject f = v.toObject();
+        if (folderId > 0) {
+            if (f.value(QStringLiteral("id")).toInteger() == folderId) {
+                return f.value(QStringLiteral("total_count")).toInt();
+            }
+        } else if (!folderRole.isEmpty() && f.value(QStringLiteral("role")).toString() == folderRole) {
+            total += f.value(QStringLiteral("total_count")).toInt();
+        }
+    }
+    return total;
+}
+
+QString FolderModel::folderNameFor(qint64 folderId, const QString &folderRole) const
+{
+    if (folderId > 0) {
+        for (const auto &v : m_rawFolders) {
+            const QJsonObject f = v.toObject();
+            if (f.value(QStringLiteral("id")).toInteger() == folderId) {
+                return f.value(QStringLiteral("name")).toString();
+            }
+        }
+    }
+    if (folderRole == QStringLiteral("inbox")) return QStringLiteral("Inbox");
+    if (folderRole == QStringLiteral("important")) return QStringLiteral("Starred");
+    if (folderRole == QStringLiteral("drafts")) return QStringLiteral("Drafts");
+    if (folderRole == QStringLiteral("sent")) return QStringLiteral("Sent");
+    if (folderRole == QStringLiteral("archive")) return QStringLiteral("Archive");
+    if (folderRole == QStringLiteral("spam")) return QStringLiteral("Spam");
+    if (folderRole == QStringLiteral("trash")) return QStringLiteral("Trash");
+    return folderRole;
+}
+
 void FolderModel::onResponse(int id, const QJsonObject &result, const QJsonObject &error)
 {
     if (id == m_listReqId) {
@@ -163,11 +199,15 @@ void FolderModel::onNotification(const QString &method, const QJsonObject &param
     if (method == QStringLiteral("folder.updated")) {
         const qint64 fid = params.value(QStringLiteral("folder_id")).toInteger();
         const int unread = params.value(QStringLiteral("unread_count")).toInt();
+        const int total = params.value(QStringLiteral("total_count")).toInt(-1);
         bool found = false;
         for (int i = 0; i < m_rawFolders.size(); ++i) {
             QJsonObject obj = m_rawFolders.at(i).toObject();
             if (obj.value(QStringLiteral("id")).toInteger() == fid) {
                 obj.insert(QStringLiteral("unread_count"), unread);
+                if (total >= 0) {
+                    obj.insert(QStringLiteral("total_count"), total);
+                }
                 m_rawFolders.replace(i, obj);
                 found = true;
                 break;

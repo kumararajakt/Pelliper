@@ -62,6 +62,8 @@ public:
     Q_INVOKABLE void deleteFolder(qint64 folderId);
     Q_INVOKABLE void emptyFolder(qint64 folderId);
     Q_INVOKABLE void toggleCollapsed(const QString &key);
+    Q_INVOKABLE int totalCountFor(qint64 folderId, const QString &folderRole) const;
+    Q_INVOKABLE QString folderNameFor(qint64 folderId, const QString &folderRole) const;
 
 Q_SIGNALS:
     void folderModeChanged();

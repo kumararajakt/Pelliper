@@ -73,8 +73,6 @@ int main(int argc, char *argv[])
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
 #ifdef PELLIPER_USE_KDE
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
-#else
-        QQuickStyle::setStyle(QStringLiteral("Fusion"));
 #endif
     }
 

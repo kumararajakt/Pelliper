@@ -13,10 +13,21 @@ ColumnLayout {
     property double selectedMessageId: 0
     property var selectedIds: []
     property bool selectionMode: selectedIds.length > 0
+    property bool selectAllFolderActive: false
+    property bool filterUnread: false
+    property bool filterRead: false
+    property bool filterHasAttachments: false
+    property string sortOrder: "newest"
+    readonly property int currentFolderTotal: {
+        void(folderModel.rowCount())
+        return folderModel.totalCountFor(activeFolderId, activeFolderRole)
+    }
+    readonly property string currentFolderName: folderModel.folderNameFor(activeFolderId, activeFolderRole)
     signal openDrawerRequested()
     signal messageSelected(var accountId, var messageId, string senderName, string subject, string snippet)
 
     function toggleSelection(msgId) {
+        selectAllFolderActive = false
         const next = selectedIds.slice()
         const idx = next.indexOf(msgId)
         if (idx >= 0) next.splice(idx, 1)
@@ -25,7 +36,64 @@ ColumnLayout {
     }
 
     function clearSelection() {
+        selectAllFolderActive = false
         selectedIds = []
+    }
+
+    function selectAll(filterMode) {
+        selectAllFolderActive = false
+        const next = []
+        const mode = filterMode || "all"
+        for (let i = 0; i < threadListModel.rowCount(); ++i) {
+            const idx = threadListModel.index(i, 0)
+            const mid = threadListModel.data(idx, 257) // MessageIdRole
+            const unread = threadListModel.data(idx, 265) // UnreadRole
+            const starred = threadListModel.data(idx, 266) // StarredRole
+            if (mode === "all" || (mode === "unread" && unread) || (mode === "starred" && starred)) {
+                next.push(mid)
+            }
+        }
+        selectedIds = next
+    }
+
+    function listIconSvg(name, colorStr) {
+        const c = encodeURIComponent(colorStr.toString())
+        let path = ""
+        if (name === "check") {
+            path = "<path d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='" + c + "' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else if (name === "read") {
+            path = "<path d='M2.5 6.2L8 2.8l5.5 3.4V12A1.5 1.5 0 0 1 12 13.5H4A1.5 1.5 0 0 1 2.5 12V6.2zm0 .3L8 10l5.5-3.5' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else if (name === "delete") {
+            path = "<path d='M3.5 4.5h9M6 4.5V3h4v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5M6.8 7v4M9.2 7v4' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else if (name === "archive") {
+            path = "<path d='M2.5 3.5h11v2.5h-11V3.5zm1 2.5v6.5h9V6M6.5 8.5h3' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else if (name === "star") {
+            path = "<path d='M8 2.2l1.7 3.5 3.8.5-2.7 2.7.6 3.8L8 10.9l-3.4 1.8.6-3.8-2.7-2.7 3.8-.5z' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linejoin='round'/>"
+        } else if (name === "close") {
+            path = "<path d='M4 4l8 8M12 4l-8 8' fill='none' stroke='" + c + "' stroke-width='1.4' stroke-linecap='round'/>"
+        } else if (name === "filter") {
+            path = "<path d='M2.5 4h11M4.5 8h7M6.5 12h3' fill='none' stroke='" + c + "' stroke-width='1.4' stroke-linecap='round'/>"
+        } else if (name === "sort-desc") {
+            path = "<path d='M3 4h5M3 7.5h4M3 11h3M11.5 3.5v9M9.5 10.5l2 2 2-2' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else if (name === "sort-asc") {
+            path = "<path d='M3 4h5M3 7.5h4M3 11h3M11.5 12.5v-9M9.5 5.5l2-2 2 2' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
+        }
+        return "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>" + path + "</svg>"
+    }
+
+    function effectiveQuery() {
+        const parts = []
+        const raw = searchField.text.trim()
+        if (raw.length > 0) parts.push(raw)
+        if (filterUnread) parts.push("is:unread")
+        else if (filterRead) parts.push("is:read")
+        if (filterHasAttachments) parts.push("has:attachment")
+        return parts.join(" ")
+    }
+
+    function applyFilter() {
+        messageList.resetScrollOnNextReset = true
+        threadListModel.search(effectiveQuery(), listPane.activeFolderId, false, listPane.activeFolderRole)
     }
 
     function focusSearch() {
@@ -80,7 +148,7 @@ ColumnLayout {
         interval: 150
         onTriggered: {
             messageList.resetScrollOnNextReset = true
-            threadListModel.search(searchField.text, listPane.activeFolderId, false, listPane.activeFolderRole)
+            threadListModel.search(listPane.effectiveQuery(), listPane.activeFolderId, false, listPane.activeFolderRole)
         }
     }
 
@@ -89,7 +157,7 @@ ColumnLayout {
         interval: 450
         onTriggered: {
             if (searchField.text.trim().length > 0) {
-                threadListModel.search(searchField.text, listPane.activeFolderId, true, listPane.activeFolderRole)
+                threadListModel.search(listPane.effectiveQuery(), listPane.activeFolderId, true, listPane.activeFolderRole)
             }
         }
     }
@@ -106,10 +174,23 @@ ColumnLayout {
         }
     }
 
-    Controls.ToolBar {
+    Rectangle {
+        id: searchHeader
         Layout.fillWidth: true
-        contentItem: RowLayout {
+        implicitHeight: searchHeaderRow.implicitHeight + Theme.largeSpacing * 2
+        color: Theme.baseColor
+
+        RowLayout {
+            id: searchHeaderRow
+            anchors {
+                left: parent.left
+                right: parent.right
+                verticalCenter: parent.verticalCenter
+                leftMargin: Theme.largeSpacing
+                rightMargin: Theme.largeSpacing
+            }
             spacing: Theme.smallSpacing
+
             Controls.ToolButton {
                 visible: listPane.showDrawerButton
                 icon.name: "application-menu"
@@ -117,57 +198,119 @@ ColumnLayout {
                 Controls.ToolTip.visible: hovered
                 Controls.ToolTip.text: qsTr("Folders")
             }
-            Controls.TextField {
-                id: searchField
-                Layout.fillWidth: true
-                placeholderText: qsTr("Search (from:, in:, is:, has:)…")
-                rightPadding: clearSearchBtn.visible ? clearSearchBtn.width + Theme.smallSpacing : Theme.smallSpacing
-                onTextChanged: {
-                    searchDebounce.restart()
-                    serverSearchDebounce.restart()
-                }
-                onActiveFocusChanged: {
-                    if (activeFocus) {
-                        operatorPopup.open()
-                    }
-                }
-                Keys.onEscapePressed: {
-                    if (text.length > 0) {
-                        text = ""
-                    } else {
-                        operatorPopup.close()
-                    }
-                }
 
-                Controls.ToolButton {
-                    id: clearSearchBtn
-                    visible: searchField.text.length > 0
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "×"
-                    flat: true
-                    implicitWidth: 24
-                    implicitHeight: 24
-                    onClicked: searchField.text = ""
+            Rectangle {
+                id: searchBox
+                Layout.fillWidth: true
+                implicitHeight: 34
+                radius: 8
+                color: Theme.isDark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05)
+                border.width: 1
+                border.color: searchField.activeFocus ? Theme.highlightColor : Theme.separatorColor
+
+                RowLayout {
+                    anchors {
+                        fill: parent
+                        leftMargin: 10
+                        rightMargin: 6
+                    }
+                    spacing: 8
+
+                    Image {
+                        Layout.preferredWidth: 14
+                        Layout.preferredHeight: 14
+                        sourceSize.width: 28
+                        sourceSize.height: 28
+                        source: {
+                            const c = encodeURIComponent(Theme.disabledTextColor.toString())
+                            return "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>"
+                                + "<circle cx='7' cy='7' r='4.5' fill='none' stroke='" + c + "' stroke-width='1.4'/>"
+                                + "<path d='M10.5 10.5L13.8 13.8' stroke='" + c + "' stroke-width='1.4' stroke-linecap='round'/>"
+                                + "</svg>"
+                        }
+                    }
+
+                    Controls.TextField {
+                        id: searchField
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        padding: 0
+                        leftPadding: 0
+                        rightPadding: 0
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Theme.textColor
+                        placeholderTextColor: Theme.disabledTextColor
+                        placeholderText: qsTr("Search messages")
+                        background: Item {}
+                        onTextChanged: {
+                            searchDebounce.restart()
+                            serverSearchDebounce.restart()
+                        }
+                        onActiveFocusChanged: {
+                            if (activeFocus) {
+                                operatorPopup.open()
+                            }
+                        }
+                        Keys.onEscapePressed: {
+                            if (text.length > 0) {
+                                text = ""
+                            } else {
+                                operatorPopup.close()
+                            }
+                        }
+                    }
+
+                    Controls.ToolButton {
+                        id: clearSearchBtn
+                        visible: searchField.text.length > 0
+                        implicitWidth: 22
+                        implicitHeight: 22
+                        padding: 0
+                        flat: true
+                        contentItem: Controls.Label {
+                            text: "×"
+                            color: Theme.disabledTextColor
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            font.pixelSize: 14
+                        }
+                        onClicked: searchField.text = ""
+                    }
                 }
             }
         }
     }
 
+    Rectangle {
+        Layout.fillWidth: true
+        height: 1
+        color: Theme.separatorColor
+    }
+
     Controls.Popup {
         id: operatorPopup
-        x: searchField.x
-        y: searchField.y + searchField.height + Theme.smallSpacing
-        width: listPane.width - Theme.largeSpacing
+        x: Theme.largeSpacing
+        y: searchHeader.height + 2
+        width: listPane.width - Theme.largeSpacing * 2
         padding: 0
         focus: false
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
+
+        background: Rectangle {
+            radius: 8
+            color: Theme.alternateBackgroundColor
+            border.width: 1
+            border.color: Theme.separatorColor
+        }
 
         contentItem: ListView {
             implicitHeight: Math.min(contentHeight, 260)
             model: listPane.searchOperators
             delegate: Controls.ItemDelegate {
                 width: ListView.view.width
+                background: Rectangle {
+                    color: parent.hovered ? Theme.hoverColor : "transparent"
+                }
                 contentItem: RowLayout {
                     spacing: Theme.smallSpacing
                     Controls.Label {
@@ -178,7 +321,7 @@ ColumnLayout {
                     Controls.Label {
                         Layout.fillWidth: true
                         text: modelData.hint
-                        opacity: 0.7
+                        color: Theme.disabledTextColor
                     }
                 }
                 onClicked: {
@@ -201,20 +344,125 @@ ColumnLayout {
         opacity: 0.7
     }
 
-    Controls.ToolBar {
-        visible: listPane.selectionMode
+    // Row 2: Select Checkbox Pill + Bulk Actions
+    Rectangle {
         Layout.fillWidth: true
+        implicitHeight: 42
+        color: Theme.baseColor
+
         RowLayout {
-            anchors.fill: parent
-            Controls.Label {
-                text: qsTr("%n selected", "", listPane.selectedIds.length)
-                font.bold: true
+            anchors {
+                fill: parent
+                leftMargin: Theme.largeSpacing
+                rightMargin: Theme.largeSpacing
             }
-            Item { Layout.fillWidth: true }
+            spacing: 6
+
+            Rectangle {
+                id: selectPill
+                implicitWidth: selectPillRow.implicitWidth + 12
+                implicitHeight: 28
+                radius: 7
+                color: Theme.isDark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)
+                border.width: 1
+                border.color: listPane.selectionMode ? Theme.highlightColor : Theme.separatorColor
+
+                RowLayout {
+                    id: selectPillRow
+                    anchors.centerIn: parent
+                    spacing: 5
+
+                    Rectangle {
+                        width: 17
+                        height: 17
+                        radius: 4
+                        color: listPane.selectionMode ? Theme.highlightColor : "transparent"
+                        border.width: listPane.selectionMode ? 0 : 1.5
+                        border.color: Theme.disabledTextColor
+
+                        Image {
+                            visible: listPane.selectionMode
+                            anchors.centerIn: parent
+                            width: 11
+                            height: 11
+                            sourceSize.width: 22
+                            sourceSize.height: 22
+                            source: listPane.listIconSvg("check", "#ffffff")
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (listPane.selectionMode) {
+                                    listPane.clearSelection()
+                                } else {
+                                    listPane.selectAll("all")
+                                }
+                            }
+                        }
+                    }
+
+                    Controls.Label {
+                        text: "▾"
+                        color: Theme.disabledTextColor
+                        font.pixelSize: 11
+
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: selectFilterMenu.popup()
+                        }
+                    }
+                }
+
+                Controls.Menu {
+                    id: selectFilterMenu
+                    Controls.MenuItem {
+                        text: qsTr("Select All")
+                        onTriggered: listPane.selectAll("all")
+                    }
+                    Controls.MenuItem {
+                        text: qsTr("Select Unread")
+                        onTriggered: listPane.selectAll("unread")
+                    }
+                    Controls.MenuItem {
+                        text: qsTr("Select Starred")
+                        onTriggered: listPane.selectAll("starred")
+                    }
+                    Controls.MenuSeparator {}
+                    Controls.MenuItem {
+                        text: qsTr("Clear Selection")
+                        enabled: listPane.selectionMode
+                        onTriggered: listPane.clearSelection()
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: listPane.selectionMode
+                width: 1
+                Layout.fillHeight: true
+                Layout.topMargin: 9
+                Layout.bottomMargin: 9
+                color: Theme.separatorColor
+            }
+
             Controls.ToolButton {
-                icon.name: "mail-mark-read"
+                visible: listPane.selectionMode
+                implicitWidth: 30
+                implicitHeight: 28
+                padding: 0
                 Controls.ToolTip.visible: hovered
                 Controls.ToolTip.text: qsTr("Mark Read")
+                background: Rectangle { radius: 5; color: parent.hovered ? Theme.hoverColor : "transparent" }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent; width: 15; height: 15; sourceSize.width: 30; sourceSize.height: 30
+                        source: listPane.listIconSvg("read", Theme.textColor)
+                    }
+                }
                 onClicked: {
                     for (const id of listPane.selectedIds) {
                         messageController.toggleRead(id, true)
@@ -222,33 +470,30 @@ ColumnLayout {
                     listPane.clearSelection()
                 }
             }
-            Controls.ToolButton {
-                icon.name: "starred-symbolic"
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Star")
-                onClicked: {
-                    for (const id of listPane.selectedIds) {
-                        messageController.toggleStar(id, true)
-                    }
-                    listPane.clearSelection()
-                }
+
+            Rectangle {
+                visible: listPane.selectionMode
+                width: 1
+                Layout.fillHeight: true
+                Layout.topMargin: 9
+                Layout.bottomMargin: 9
+                color: Theme.separatorColor
             }
+
             Controls.ToolButton {
-                icon.name: "folder-archive"
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Archive")
-                onClicked: {
-                    for (const id of listPane.selectedIds) {
-                        messageController.archiveMessage(id)
-                        threadListModel.removeMessageOptimistic(id)
-                    }
-                    listPane.clearSelection()
-                }
-            }
-            Controls.ToolButton {
-                icon.name: "edit-delete"
+                visible: listPane.selectionMode
+                implicitWidth: 30
+                implicitHeight: 28
+                padding: 0
                 Controls.ToolTip.visible: hovered
                 Controls.ToolTip.text: qsTr("Delete")
+                background: Rectangle { radius: 5; color: parent.hovered ? Theme.hoverColor : "transparent" }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent; width: 15; height: 15; sourceSize.width: 30; sourceSize.height: 30
+                        source: listPane.listIconSvg("delete", Theme.textColor)
+                    }
+                }
                 onClicked: {
                     for (const id of listPane.selectedIds) {
                         messageController.deleteMessage(id)
@@ -257,11 +502,342 @@ ColumnLayout {
                     listPane.clearSelection()
                 }
             }
+
             Controls.ToolButton {
-                icon.name: "dialog-cancel"
-                onClicked: listPane.clearSelection()
+                visible: listPane.selectionMode
+                implicitWidth: 30
+                implicitHeight: 28
+                padding: 0
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: qsTr("Archive")
+                background: Rectangle { radius: 5; color: parent.hovered ? Theme.hoverColor : "transparent" }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent; width: 15; height: 15; sourceSize.width: 30; sourceSize.height: 30
+                        source: listPane.listIconSvg("archive", Theme.textColor)
+                    }
+                }
+                onClicked: {
+                    for (const id of listPane.selectedIds) {
+                        messageController.archiveMessage(id)
+                        threadListModel.removeMessageOptimistic(id)
+                    }
+                    listPane.clearSelection()
+                }
+            }
+
+            Controls.ToolButton {
+                visible: listPane.selectionMode
+                implicitWidth: 30
+                implicitHeight: 28
+                padding: 0
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: qsTr("Star")
+                background: Rectangle { radius: 5; color: parent.hovered ? Theme.hoverColor : "transparent" }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent; width: 15; height: 15; sourceSize.width: 30; sourceSize.height: 30
+                        source: listPane.listIconSvg("star", Theme.textColor)
+                    }
+                }
+                onClicked: {
+                    for (const id of listPane.selectedIds) {
+                        messageController.toggleStar(id, true)
+                    }
+                    listPane.clearSelection()
+                }
+            }
+
+            Item { Layout.fillWidth: true }
+
+            // Unread Toggle Pill
+            Rectangle {
+                id: unreadPill
+                implicitWidth: unreadPillLabel.implicitWidth + 18
+                implicitHeight: 28
+                radius: 7
+                color: listPane.filterUnread
+                    ? Theme.hoverColor
+                    : (unreadPillMouse.containsMouse ? Theme.hoverColor : "transparent")
+                border.width: 1
+                border.color: listPane.filterUnread ? Theme.highlightColor : Theme.separatorColor
+
+                Controls.Label {
+                    id: unreadPillLabel
+                    anchors.centerIn: parent
+                    text: qsTr("Unread")
+                    color: listPane.filterUnread ? Theme.highlightColor : Theme.textColor
+                    font.pointSize: Theme.smallFont.pointSize
+                    font.bold: listPane.filterUnread
+                }
+
+                MouseArea {
+                    id: unreadPillMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        listPane.filterUnread = !listPane.filterUnread
+                        if (listPane.filterUnread) {
+                            listPane.filterRead = false
+                        }
+                        listPane.applyFilter()
+                    }
+                }
+            }
+
+            // Filter & Sort Pill
+            Rectangle {
+                id: filterPill
+                readonly property bool hasActiveFilter: listPane.filterRead || listPane.filterHasAttachments || listPane.sortOrder !== "newest"
+                implicitWidth: filterPillRow.implicitWidth + 16
+                implicitHeight: 28
+                radius: 7
+                color: filterPopup.opened || hasActiveFilter
+                    ? Theme.hoverColor
+                    : (filterPillMouse.containsMouse ? Theme.hoverColor : "transparent")
+                border.width: 1
+                border.color: filterPopup.opened || hasActiveFilter ? Theme.highlightColor : Theme.separatorColor
+
+                RowLayout {
+                    id: filterPillRow
+                    anchors.centerIn: parent
+                    spacing: 5
+                    Image {
+                        Layout.preferredWidth: 13
+                        Layout.preferredHeight: 13
+                        sourceSize.width: 26
+                        sourceSize.height: 26
+                        source: listPane.listIconSvg("filter", filterPill.hasActiveFilter ? Theme.highlightColor : Theme.textColor)
+                    }
+                    Controls.Label {
+                        text: qsTr("Filter")
+                        color: filterPill.hasActiveFilter ? Theme.highlightColor : Theme.textColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        font.bold: filterPill.hasActiveFilter
+                    }
+                }
+
+                MouseArea {
+                    id: filterPillMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: filterPopup.open()
+                }
+
+                Controls.Popup {
+                    id: filterPopup
+                    x: filterPill.width - width
+                    y: filterPill.height + 6
+                    width: 220
+                    padding: 0
+                    closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+
+                    background: Rectangle {
+                        radius: 8
+                        color: Theme.alternateBackgroundColor
+                        border.width: 1
+                        border.color: Theme.separatorColor
+                    }
+
+                    contentItem: ColumnLayout {
+                        spacing: 0
+
+                        Controls.Label {
+                            Layout.leftMargin: 12
+                            Layout.topMargin: 10
+                            Layout.bottomMargin: 4
+                            text: qsTr("Filter")
+                            color: Theme.textColor
+                            font.bold: true
+                        }
+
+                        Controls.ItemDelegate {
+                            Layout.fillWidth: true
+                            leftPadding: 12
+                            rightPadding: 12
+                            background: Rectangle { color: parent.hovered ? Theme.hoverColor : "transparent" }
+                            contentItem: RowLayout {
+                                Controls.Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Read")
+                                    color: Theme.textColor
+                                }
+                                Image {
+                                    visible: listPane.filterRead
+                                    Layout.preferredWidth: 14
+                                    Layout.preferredHeight: 14
+                                    sourceSize.width: 28
+                                    sourceSize.height: 28
+                                    source: listPane.listIconSvg("check", Theme.highlightColor)
+                                }
+                            }
+                            onClicked: {
+                                listPane.filterRead = !listPane.filterRead
+                                if (listPane.filterRead) {
+                                    listPane.filterUnread = false
+                                }
+                                filterPopup.close()
+                                listPane.applyFilter()
+                            }
+                        }
+
+                        Controls.ItemDelegate {
+                            Layout.fillWidth: true
+                            leftPadding: 12
+                            rightPadding: 12
+                            background: Rectangle { color: parent.hovered ? Theme.hoverColor : "transparent" }
+                            contentItem: RowLayout {
+                                Controls.Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Has attachments")
+                                    color: Theme.textColor
+                                }
+                                Image {
+                                    visible: listPane.filterHasAttachments
+                                    Layout.preferredWidth: 14
+                                    Layout.preferredHeight: 14
+                                    sourceSize.width: 28
+                                    sourceSize.height: 28
+                                    source: listPane.listIconSvg("check", Theme.highlightColor)
+                                }
+                            }
+                            onClicked: {
+                                listPane.filterHasAttachments = !listPane.filterHasAttachments
+                                filterPopup.close()
+                                listPane.applyFilter()
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            Layout.bottomMargin: 4
+                            height: 1
+                            color: Theme.separatorColor
+                        }
+
+                        Controls.Label {
+                            Layout.leftMargin: 12
+                            Layout.topMargin: 4
+                            Layout.bottomMargin: 4
+                            text: qsTr("Sort by")
+                            color: Theme.textColor
+                            font.bold: true
+                        }
+
+                        Repeater {
+                            model: [
+                                { key: "newest", label: qsTr("Newest first"), icon: "sort-desc" },
+                                { key: "oldest", label: qsTr("Oldest first"), icon: "sort-asc" },
+                                { key: "largest", label: qsTr("Largest first"), icon: "sort-desc" },
+                                { key: "smallest", label: qsTr("Smallest first"), icon: "sort-asc" }
+                            ]
+                            delegate: Controls.ItemDelegate {
+                                Layout.fillWidth: true
+                                leftPadding: 12
+                                rightPadding: 12
+                                background: Rectangle { color: parent.hovered ? Theme.hoverColor : "transparent" }
+                                contentItem: RowLayout {
+                                    spacing: 8
+                                    Image {
+                                        Layout.preferredWidth: 14
+                                        Layout.preferredHeight: 14
+                                        sourceSize.width: 28
+                                        sourceSize.height: 28
+                                        source: listPane.listIconSvg(modelData.icon, Theme.textColor)
+                                    }
+                                    Controls.Label {
+                                        Layout.fillWidth: true
+                                        text: modelData.label
+                                        color: Theme.textColor
+                                    }
+                                    Image {
+                                        visible: listPane.sortOrder === modelData.key
+                                        Layout.preferredWidth: 14
+                                        Layout.preferredHeight: 14
+                                        sourceSize.width: 28
+                                        sourceSize.height: 28
+                                        source: listPane.listIconSvg("check", Theme.highlightColor)
+                                    }
+                                }
+                                onClicked: {
+                                    listPane.sortOrder = modelData.key
+                                    threadListModel.setSortOrder(modelData.key)
+                                    filterPopup.close()
+                                }
+                            }
+                        }
+
+                        Item { height: 6 }
+                    }
+                }
             }
         }
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        height: 1
+        color: Theme.separatorColor
+    }
+
+    // Row 3: Selected Count Banner
+    Rectangle {
+        visible: listPane.selectionMode
+        Layout.fillWidth: true
+        implicitHeight: 34
+        color: Theme.baseColor
+
+        RowLayout {
+            anchors.centerIn: parent
+            spacing: 8
+
+            Controls.Label {
+                text: listPane.selectAllFolderActive
+                    ? qsTr("All %1 messages in %2 selected.").arg(listPane.currentFolderTotal).arg(listPane.currentFolderName)
+                    : qsTr("You selected %1 messages.").arg(listPane.selectedIds.length)
+                color: Theme.textColor
+                font.pointSize: Theme.smallFont.pointSize
+                font.bold: true
+            }
+
+            Controls.Label {
+                visible: !listPane.selectAllFolderActive && listPane.currentFolderTotal > listPane.selectedIds.length
+                text: qsTr("Select all %1 in %2").arg(listPane.currentFolderTotal).arg(listPane.currentFolderName)
+                color: Theme.linkColor
+                font.pointSize: Theme.smallFont.pointSize
+                font.underline: true
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: listPane.selectAllFolderActive = true
+                }
+            }
+
+            Controls.Label {
+                visible: listPane.selectAllFolderActive || listPane.currentFolderTotal <= listPane.selectedIds.length
+                text: qsTr("Clear")
+                color: Theme.linkColor
+                font.pointSize: Theme.smallFont.pointSize
+                font.underline: true
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: listPane.clearSelection()
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        visible: listPane.selectionMode
+        Layout.fillWidth: true
+        height: 1
+        color: Theme.separatorColor
     }
 
     Rectangle {
@@ -276,7 +852,12 @@ ColumnLayout {
             model: threadListModel
             property real savedContentY: 0
             property bool resetScrollOnNextReset: false
-            onContentYChanged: prefetchDebounce.restart()
+            onContentYChanged: {
+                prefetchDebounce.restart()
+                if (contentHeight > 0 && contentY + height >= contentHeight - 300) {
+                    threadListModel.loadMore()
+                }
+            }
 
             Connections {
                 target: threadListModel

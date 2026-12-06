@@ -17,6 +17,8 @@ struct ThreadItem {
     QString subject;
     QString snippet;
     QString timestampText;
+    qint64 dateTs = 0;
+    qint64 sizeBytes = 0;
     bool unread = false;
     bool starred = false;
     bool hasAttachments = false;
@@ -60,6 +62,8 @@ public:
                               qint64 folderId = 0,
                               bool serverSearch = false,
                               const QString &folderRole = QString());
+    Q_INVOKABLE void loadMore();
+    Q_INVOKABLE void setSortOrder(const QString &sortOrder);
     Q_INVOKABLE void requestBody(qint64 accountId, qint64 messageId);
     Q_INVOKABLE void prefetchRange(int firstRow, int lastRow);
     Q_INVOKABLE void removeMessageOptimistic(qint64 messageId);
@@ -84,7 +88,11 @@ private:
     qint64 m_activeSearchId = 0;
     bool m_searchingServer = false;
     bool m_syncing = false;
+    int m_currentLimit = 100;
+    bool m_hasMore = true;
+    bool m_loadingMore = false;
     QString m_lastQuery;
     qint64 m_lastFolderId = 0;
     QString m_lastFolderRole = QStringLiteral("inbox");
+    QString m_sortOrder = QStringLiteral("newest");
 };
