@@ -550,46 +550,10 @@ ColumnLayout {
 
             Item { Layout.fillWidth: true }
 
-            // Unread Toggle Pill
-            Rectangle {
-                id: unreadPill
-                implicitWidth: unreadPillLabel.implicitWidth + 18
-                implicitHeight: 28
-                radius: 7
-                color: listPane.filterUnread
-                    ? Theme.hoverColor
-                    : (unreadPillMouse.containsMouse ? Theme.hoverColor : "transparent")
-                border.width: 1
-                border.color: listPane.filterUnread ? Theme.highlightColor : Theme.separatorColor
-
-                Controls.Label {
-                    id: unreadPillLabel
-                    anchors.centerIn: parent
-                    text: qsTr("Unread")
-                    color: listPane.filterUnread ? Theme.highlightColor : Theme.textColor
-                    font.pointSize: Theme.smallFont.pointSize
-                    font.bold: listPane.filterUnread
-                }
-
-                MouseArea {
-                    id: unreadPillMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        listPane.filterUnread = !listPane.filterUnread
-                        if (listPane.filterUnread) {
-                            listPane.filterRead = false
-                        }
-                        listPane.applyFilter()
-                    }
-                }
-            }
-
             // Filter & Sort Pill
             Rectangle {
                 id: filterPill
-                readonly property bool hasActiveFilter: listPane.filterRead || listPane.filterHasAttachments || listPane.sortOrder !== "newest"
+                readonly property bool hasActiveFilter: listPane.filterUnread || listPane.filterRead || listPane.filterHasAttachments || listPane.sortOrder !== "newest"
                 implicitWidth: filterPillRow.implicitWidth + 16
                 implicitHeight: 28
                 radius: 7
@@ -651,6 +615,36 @@ ColumnLayout {
                             text: qsTr("Filter")
                             color: Theme.textColor
                             font.bold: true
+                        }
+
+                        Controls.ItemDelegate {
+                            Layout.fillWidth: true
+                            leftPadding: 12
+                            rightPadding: 12
+                            background: Rectangle { color: parent.hovered ? Theme.hoverColor : "transparent" }
+                            contentItem: RowLayout {
+                                Controls.Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Unread")
+                                    color: Theme.textColor
+                                }
+                                Image {
+                                    visible: listPane.filterUnread
+                                    Layout.preferredWidth: 14
+                                    Layout.preferredHeight: 14
+                                    sourceSize.width: 28
+                                    sourceSize.height: 28
+                                    source: listPane.listIconSvg("check", Theme.highlightColor)
+                                }
+                            }
+                            onClicked: {
+                                listPane.filterUnread = !listPane.filterUnread
+                                if (listPane.filterUnread) {
+                                    listPane.filterRead = false
+                                }
+                                filterPopup.close()
+                                listPane.applyFilter()
+                            }
                         }
 
                         Controls.ItemDelegate {
