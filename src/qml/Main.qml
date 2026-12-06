@@ -67,7 +67,7 @@ Controls.ApplicationWindow {
         root.hide()
     }
 
-    menuBar: AppMenuBar {
+    AppMenuBar {
         onNewMessageRequested: composerDialog.openCompose(messageController.accountId)
         onAddAccountRequested: {
             accountSetupDialog.resetWizard()

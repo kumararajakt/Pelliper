@@ -1,7 +1,7 @@
 import QtQuick
-import QtQuick.Controls as Controls
+import Qt.labs.platform as Platform
 
-Controls.MenuBar {
+Platform.MenuBar {
     id: menuBarRoot
 
     signal newMessageRequested()
@@ -9,55 +9,55 @@ Controls.MenuBar {
     signal settingsRequested()
     signal aboutRequested()
 
-    Controls.Menu {
+    Platform.Menu {
         title: qsTr("&File")
-        Controls.MenuItem {
+        Platform.MenuItem {
             text: qsTr("&New Message…")
-            icon.name: "mail-message-new"
             visible: accountController.accountCount > 0
             enabled: accountController.accountCount > 0
+            shortcut: StandardKey.New
             onTriggered: menuBarRoot.newMessageRequested()
         }
-        Controls.MenuItem {
+        Platform.MenuItem {
             text: qsTr("&Add Account…")
-            icon.name: "list-add-user"
             onTriggered: menuBarRoot.addAccountRequested()
         }
-        Controls.MenuItem {
+        Platform.MenuItem {
             text: qsTr("&Settings…")
-            icon.name: "configure"
+            shortcut: StandardKey.Preferences
             onTriggered: menuBarRoot.settingsRequested()
         }
-        Controls.MenuSeparator {}
-        Controls.MenuItem {
+        Platform.MenuSeparator {}
+        Platform.MenuItem {
             text: qsTr("&Quit")
-            icon.name: "application-exit"
+            role: Platform.MenuItem.QuitRole
+            shortcut: StandardKey.Quit
             onTriggered: Qt.quit()
         }
     }
 
-    Controls.Menu {
+    Platform.Menu {
         title: qsTr("&View")
-        Controls.Menu {
+        Platform.Menu {
             title: qsTr("&Folder Modes")
-            Controls.ActionGroup {
+            Platform.MenuItemGroup {
                 id: folderModeGroup
             }
-            Controls.MenuItem {
+            Platform.MenuItem {
                 text: qsTr("&Unified")
                 checkable: true
                 checked: appSettings.folderMode === "unified"
-                Controls.ActionGroup.group: folderModeGroup
+                group: folderModeGroup
                 onTriggered: {
                     appSettings.folderMode = "unified"
                     folderModel.folderMode = "unified"
                 }
             }
-            Controls.MenuItem {
+            Platform.MenuItem {
                 text: qsTr("&All Folders")
                 checkable: true
                 checked: appSettings.folderMode === "all"
-                Controls.ActionGroup.group: folderModeGroup
+                group: folderModeGroup
                 onTriggered: {
                     appSettings.folderMode = "all"
                     folderModel.folderMode = "all"
@@ -66,11 +66,11 @@ Controls.MenuBar {
         }
     }
 
-    Controls.Menu {
+    Platform.Menu {
         title: qsTr("&Help")
-        Controls.MenuItem {
+        Platform.MenuItem {
             text: qsTr("&About Pelliper")
-            icon.name: "help-about"
+            role: Platform.MenuItem.AboutRole
             onTriggered: menuBarRoot.aboutRequested()
         }
     }
