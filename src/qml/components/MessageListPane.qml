@@ -256,9 +256,10 @@ ColumnLayout {
         }
     }
 
-    Item {
+    Rectangle {
         Layout.fillWidth: true
         Layout.fillHeight: true
+        color: Theme.baseColor
 
         ListView {
             id: messageList
@@ -296,6 +297,12 @@ ColumnLayout {
                 width: messageList.width
                 implicitHeight: msgDelegateCol.implicitHeight + Theme.mediumSpacing
                 highlighted: listPane.selectedIds.indexOf(model.messageId) >= 0 || model.messageId === listPane.selectedMessageId
+
+                background: Rectangle {
+                    color: msgDelegate.highlighted
+                        ? Theme.highlightColor
+                        : (msgDelegate.hovered ? Theme.hoverColor : "transparent")
+                }
 
                 contentItem: Item {}
 

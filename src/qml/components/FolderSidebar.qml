@@ -103,6 +103,12 @@ Rectangle {
                 Controls.ToolTip.text: model.name
                 Controls.ToolTip.delay: 400
 
+                background: Rectangle {
+                    color: folderDelegate.highlighted
+                        ? Theme.highlightColor
+                        : (folderDelegate.hovered && !model.isHeader ? Theme.hoverColor : "transparent")
+                }
+
                 contentItem: Item {}
 
                 RowLayout {

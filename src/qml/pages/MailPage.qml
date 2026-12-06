@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls as Controls
+import com.pelliper.app
 import "../components"
 
 Controls.Page {
@@ -35,7 +36,7 @@ Controls.Page {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 1
                 height: parent.height
-                color: Qt.rgba(0, 0, 0, 0.14)
+                color: Theme.separatorColor
             }
         }
 
