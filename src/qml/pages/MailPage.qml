@@ -1,0 +1,81 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import "../components"
+
+Controls.Page {
+    id: mainPage
+
+    property bool wideScreen: true
+    property double selectedFolderId: 0
+    property string selectedFolderRole: "inbox"
+    property bool mobileShowingMessage: false
+
+    signal folderSelected(var folderId, string folderName, string folderRole)
+    signal openDrawerRequested()
+    signal messageOpened()
+    signal messageListRequested()
+    signal replyRequested()
+    signal replyAllRequested()
+    signal forwardRequested()
+
+    title: qsTr("Inbox")
+    padding: 0
+
+    function focusSearch() {
+        messageListPane.focusSearch()
+    }
+
+    Controls.SplitView {
+        anchors.fill: parent
+        orientation: Qt.Horizontal
+
+        handle: Item {
+            implicitWidth: 5
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 1
+                height: parent.height
+                color: Qt.rgba(0, 0, 0, 0.14)
+            }
+        }
+
+        FolderSidebar {
+            id: folderSidebar
+            visible: mainPage.wideScreen
+            Controls.SplitView.preferredWidth: mainPage.wideScreen ? 230 : 0
+            Controls.SplitView.minimumWidth: mainPage.wideScreen ? 160 : 0
+            Controls.SplitView.maximumWidth: 420
+            onFolderSelected: (folderId, folderName, folderRole) => {
+                mainPage.folderSelected(folderId, folderName, folderRole)
+            }
+        }
+
+        MessageListPane {
+            id: messageListPane
+            visible: mainPage.wideScreen || !mainPage.mobileShowingMessage
+            activeFolderId: mainPage.selectedFolderId
+            activeFolderRole: mainPage.selectedFolderRole
+            showDrawerButton: !mainPage.wideScreen
+            Controls.SplitView.preferredWidth: mainPage.wideScreen ? 360 : mainPage.width
+            Controls.SplitView.fillWidth: !mainPage.wideScreen
+            Controls.SplitView.minimumWidth: mainPage.wideScreen ? 240 : 0
+            onOpenDrawerRequested: mainPage.openDrawerRequested()
+            onMessageSelected: (accountId, messageId, senderName, subject, snippet) => {
+                messageController.openMessage(accountId, messageId)
+                mainPage.messageOpened()
+            }
+        }
+
+        MessageViewPane {
+            id: messageViewPane
+            visible: mainPage.wideScreen || mainPage.mobileShowingMessage
+            showBackButton: !mainPage.wideScreen
+            Controls.SplitView.fillWidth: true
+            Controls.SplitView.minimumWidth: mainPage.wideScreen ? 320 : 0
+            onBackRequested: mainPage.messageListRequested()
+            onReplyRequested: mainPage.replyRequested()
+            onReplyAllRequested: mainPage.replyAllRequested()
+            onForwardRequested: mainPage.forwardRequested()
+        }
+    }
+}

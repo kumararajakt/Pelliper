@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import "../theme"
+import com.pelliper.app
 
 Item {
     id: root
@@ -18,7 +18,7 @@ Item {
     ColumnLayout {
         id: col
         anchors.centerIn: parent
-        width: parent.width
+        width: root.width
         spacing: Theme.largeSpacing
 
         Controls.Button {
@@ -34,7 +34,6 @@ Item {
 
         Controls.Label {
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignHCenter
             horizontalAlignment: Text.AlignHCenter
             text: root.text
             wrapMode: Text.WordWrap
@@ -46,7 +45,6 @@ Item {
         Controls.Label {
             visible: root.explanation.length > 0
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignHCenter
             horizontalAlignment: Text.AlignHCenter
             text: root.explanation
             wrapMode: Text.WordWrap

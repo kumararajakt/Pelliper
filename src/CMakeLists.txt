@@ -60,8 +60,8 @@ else()
         RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
         "qml/*.qml"
     )
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/qml/theme/Theme.qml")
-        set_source_files_properties(qml/theme/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/qml/Theme.qml")
+        set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
     endif()
 
     qt_add_qml_module(pelliper

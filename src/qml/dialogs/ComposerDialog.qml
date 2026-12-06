@@ -1,0 +1,402 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Dialogs
+import QtQuick.Layouts
+import com.pelliper.app
+
+Controls.Dialog {
+    id: composer
+    title: qsTr("New Message")
+    modal: true
+    anchors.centerIn: Controls.Overlay.overlay
+    width: 660
+    height: 540
+    padding: Theme.largeSpacing
+    standardButtons: Controls.Dialog.NoButton
+
+    property double accountId: 1
+    property double draftId: 0
+    property bool dirty: false
+    property string draftStatusText: ""
+    property var attachmentsList: []
+    property bool showCcBcc: false
+    property bool richTextMode: false
+
+    signal sendRequested(var accountId, string to, string cc, string bcc, string subject, string body, var attachments)
+
+    function defaultAccountId(accId) {
+        if (accId > 0) return accId
+        const list = accountController.accounts
+        return list.length > 0 ? list[0].id : 1
+    }
+
+    function syncFromCombo() {
+        const list = accountController.accounts
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].id === composer.accountId) {
+                fromCombo.currentIndex = i
+                return
+            }
+        }
+        if (list.length > 0) {
+            fromCombo.currentIndex = 0
+            composer.accountId = list[0].id
+        }
+    }
+
+    function signatureForAccount(accId) {
+        const list = accountController.accounts
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].id === accId && list[i].signature && list[i].signature.length > 0) {
+                return "\n\n-- \n" + list[i].signature
+            }
+        }
+        return ""
+    }
+
+    Timer {
+        id: draftAutoSaveTimer
+        interval: 5000
+        onTriggered: {
+            if (composer.opened && composer.dirty) {
+                composer.dirty = false
+                messageController.saveDraft(
+                    composer.draftId,
+                    composer.accountId,
+                    toField.text.trim(),
+                    ccField.text.trim(),
+                    bccField.text.trim(),
+                    subjectField.text,
+                    bodyArea.text
+                )
+            }
+        }
+    }
+
+    Connections {
+        target: messageController
+        function onDraftSaved(id) {
+            composer.draftId = id
+            composer.draftStatusText = qsTr("Draft saved")
+        }
+        function onContactSuggestionsChanged() {
+            const lastPart = toField.text.split(",").pop().trim()
+            if (toField.activeFocus && lastPart.length > 0 && messageController.contactSuggestions.length > 0) {
+                contactPopup.open()
+            } else {
+                contactPopup.close()
+            }
+        }
+    }
+
+    function openCompose(accId) {
+        accountId = defaultAccountId(accId)
+        syncFromCombo()
+        draftId = 0
+        dirty = false
+        draftStatusText = ""
+        title = qsTr("New Message")
+        toField.text = ""
+        ccField.text = ""
+        bccField.text = ""
+        showCcBcc = false
+        subjectField.text = ""
+        bodyArea.text = signatureForAccount(accountId)
+        attachmentsList = []
+        open()
+        toField.forceActiveFocus()
+    }
+
+    function openReply(accId, senderAddr, senderName, subj, dateStr, origBody) {
+        accountId = defaultAccountId(accId)
+        syncFromCombo()
+        draftId = 0
+        dirty = false
+        draftStatusText = ""
+        title = qsTr("Reply")
+        toField.text = senderAddr
+        ccField.text = ""
+        bccField.text = ""
+        showCcBcc = false
+        subjectField.text = subj.toLowerCase().startsWith("re:") ? subj : ("Re: " + subj)
+        bodyArea.text = signatureForAccount(accountId) + "\n\nOn " + dateStr + ", " + senderName + " wrote:\n> " + origBody.replace(/\n/g, "\n> ")
+        attachmentsList = []
+        open()
+        bodyArea.cursorPosition = 0
+        bodyArea.forceActiveFocus()
+    }
+
+    function openReplyAll(accId, senderAddr, ccStr, senderName, subj, dateStr, origBody) {
+        openReply(accId, senderAddr, senderName, subj, dateStr, origBody)
+        title = qsTr("Reply All")
+        if (ccStr.length > 0) {
+            ccField.text = ccStr
+            showCcBcc = true
+        }
+    }
+
+    function openForward(accId, senderName, toStr, subj, dateStr, origBody, origAttachments) {
+        accountId = defaultAccountId(accId)
+        syncFromCombo()
+        draftId = 0
+        dirty = false
+        draftStatusText = ""
+        title = qsTr("Forward")
+        toField.text = ""
+        ccField.text = ""
+        bccField.text = ""
+        showCcBcc = false
+        subjectField.text = subj.toLowerCase().startsWith("fwd:") ? subj : ("Fwd: " + subj)
+        bodyArea.text = signatureForAccount(accountId)
+            + "\n\n---------- Forwarded message ---------\n"
+            + "From: " + senderName + "\n"
+            + "Date: " + dateStr + "\n"
+            + "Subject: " + subj + "\n"
+            + "To: " + toStr + "\n\n"
+            + origBody
+        attachmentsList = origAttachments || []
+        open()
+        toField.forceActiveFocus()
+    }
+
+    FileDialog {
+        id: filePicker
+        fileMode: FileDialog.OpenFiles
+        onAccepted: {
+            const next = composer.attachmentsList.slice()
+            for (let i = 0; i < selectedFiles.length; ++i) {
+                const path = selectedFiles[i].toString().replace("file://", "")
+                const name = path.split("/").pop()
+                next.push({ "filename": name, "local_path": path })
+            }
+            composer.attachmentsList = next
+        }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: Theme.smallSpacing
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: accountController.accountCount > 1
+            Controls.Label { text: qsTr("From:"); Layout.preferredWidth: 58 }
+            Controls.ComboBox {
+                id: fromCombo
+                Layout.fillWidth: true
+                model: accountController.accounts
+                textRole: "email"
+                displayText: {
+                    const acc = accountController.accounts[currentIndex]
+                    if (!acc) return ""
+                    return acc.display_name && acc.display_name.length > 0
+                        ? (acc.display_name + " <" + acc.email + ">")
+                        : acc.email
+                }
+                onActivated: (idx) => {
+                    const acc = accountController.accounts[idx]
+                    if (acc) {
+                        composer.accountId = acc.id
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Controls.Label { text: qsTr("To:"); Layout.preferredWidth: 58 }
+            Controls.TextField {
+                id: toField
+                Layout.fillWidth: true
+                placeholderText: qsTr("recipient@example.com")
+                onTextChanged: {
+                    const lastPart = text.split(",").pop().trim()
+                    if (lastPart.length > 0) {
+                        messageController.suggestContacts(lastPart)
+                    } else {
+                        contactPopup.close()
+                    }
+                }
+            }
+            Controls.Button {
+                flat: true
+                text: composer.showCcBcc ? qsTr("Hide Cc/Bcc") : qsTr("Cc/Bcc")
+                onClicked: composer.showCcBcc = !composer.showCcBcc
+            }
+        }
+
+        Controls.Popup {
+            id: contactPopup
+            parent: toField
+            x: 0
+            y: toField.height + 2
+            width: toField.width
+            padding: 0
+            contentItem: ListView {
+                implicitHeight: Math.min(contentHeight, 160)
+                model: messageController.contactSuggestions
+                delegate: Controls.ItemDelegate {
+                    width: ListView.view.width
+                    text: modelData.name && modelData.name.length > 0
+                        ? (modelData.name + " <" + modelData.address + ">")
+                        : modelData.address
+                    onClicked: {
+                        const parts = toField.text.split(",")
+                        parts.pop()
+                        parts.push(" " + modelData.address)
+                        toField.text = parts.join(",").replace(/^,\s*/, "").trim() + ", "
+                        contactPopup.close()
+                        toField.forceActiveFocus()
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            visible: composer.showCcBcc
+            Layout.fillWidth: true
+            Controls.Label { text: qsTr("Cc:"); Layout.preferredWidth: 58 }
+            Controls.TextField { id: ccField; Layout.fillWidth: true }
+        }
+
+        RowLayout {
+            visible: composer.showCcBcc
+            Layout.fillWidth: true
+            Controls.Label { text: qsTr("Bcc:"); Layout.preferredWidth: 58 }
+            Controls.TextField { id: bccField; Layout.fillWidth: true }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Controls.Label { text: qsTr("Subject:"); Layout.preferredWidth: 58 }
+            Controls.TextField {
+                id: subjectField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Subject")
+                onTextChanged: { composer.dirty = true; draftAutoSaveTimer.restart() }
+            }
+        }
+
+        Flow {
+            visible: composer.attachmentsList.length > 0
+            Layout.fillWidth: true
+            spacing: Theme.smallSpacing
+            Repeater {
+                model: composer.attachmentsList
+                delegate: Rectangle {
+                    radius: height / 2
+                    color: Theme.alternateBackgroundColor
+                    border.width: 1
+                    border.color: Theme.separatorColor
+                    implicitWidth: chipRow.implicitWidth + Theme.largeSpacing * 2
+                    implicitHeight: chipRow.implicitHeight + Theme.smallSpacing
+
+                    RowLayout {
+                        id: chipRow
+                        anchors.centerIn: parent
+                        spacing: Theme.smallSpacing
+                        Controls.Label {
+                            text: modelData.filename || qsTr("Attachment")
+                            font.pointSize: Theme.smallFont.pointSize
+                        }
+                        Controls.ToolButton {
+                            text: "×"
+                            padding: 0
+                            implicitWidth: 18
+                            implicitHeight: 18
+                            onClicked: {
+                                const next = composer.attachmentsList.slice()
+                                next.splice(index, 1)
+                                composer.attachmentsList = next
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Controls.ToolBar {
+            Layout.fillWidth: true
+            RowLayout {
+                anchors.fill: parent
+                Controls.ToolButton {
+                    icon.name: "format-text-bold"
+                    Controls.ToolTip.text: qsTr("Bold")
+                    onClicked: bodyArea.insert(bodyArea.cursorPosition, "**bold**")
+                }
+                Controls.ToolButton {
+                    icon.name: "format-text-italic"
+                    Controls.ToolTip.text: qsTr("Italic")
+                    onClicked: bodyArea.insert(bodyArea.cursorPosition, "*italic*")
+                }
+                Controls.ToolButton {
+                    icon.name: "format-list-unordered"
+                    Controls.ToolTip.text: qsTr("Bullet List")
+                    onClicked: bodyArea.insert(bodyArea.cursorPosition, "\n- ")
+                }
+                Item { Layout.fillWidth: true }
+                Controls.Switch {
+                    text: qsTr("Rich Text")
+                    checked: composer.richTextMode
+                    onToggled: composer.richTextMode = checked
+                }
+            }
+        }
+
+        Controls.ScrollView {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 220
+            Controls.TextArea {
+                id: bodyArea
+                wrapMode: TextEdit.Wrap
+                textFormat: composer.richTextMode ? TextEdit.RichText : TextEdit.PlainText
+                placeholderText: qsTr("Write your message…")
+                onTextChanged: { composer.dirty = true; draftAutoSaveTimer.restart() }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Controls.Button {
+                icon.name: "mail-attachment"
+                text: qsTr("Attach…")
+                onClicked: filePicker.open()
+            }
+            Controls.Label {
+                text: composer.draftStatusText
+                opacity: 0.65
+                font.pointSize: Theme.smallFont.pointSize
+            }
+            Item { Layout.fillWidth: true }
+            Controls.Button {
+                text: qsTr("Discard")
+                onClicked: {
+                    draftAutoSaveTimer.stop()
+                    messageController.discardDraft(composer.draftId)
+                    composer.close()
+                }
+            }
+            Controls.Button {
+                highlighted: true
+                icon.name: "mail-send"
+                text: qsTr("Send")
+                enabled: toField.text.trim().length > 0
+                onClicked: {
+                    draftAutoSaveTimer.stop()
+                    messageController.discardDraft(composer.draftId)
+                    composer.sendRequested(
+                        composer.accountId,
+                        toField.text.trim(),
+                        ccField.text.trim(),
+                        bccField.text.trim(),
+                        subjectField.text,
+                        bodyArea.text,
+                        composer.attachmentsList
+                    )
+                    composer.close()
+                }
+            }
+        }
+    }
+}

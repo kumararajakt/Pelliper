@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import "../theme"
+import com.pelliper.app
 
 Rectangle {
     id: root

@@ -235,67 +235,6 @@ void FolderModel::rebuildProjection()
                 });
             }
         }
-
-        // Non-common / custom folders grouped per account below Unified (with tree depth & folding)
-        QMap<qint64, QString> accountEmails;
-        QMap<qint64, QVector<FolderItem>> customByAccount;
-        for (const auto &v : m_rawFolders) {
-            const QJsonObject f = v.toObject();
-            const qint64 aid = f.value(QStringLiteral("account_id")).toInteger();
-            accountEmails.insert(aid, f.value(QStringLiteral("account_email")).toString());
-            const QString role = f.value(QStringLiteral("role")).toString();
-            if (role == QStringLiteral("custom")) {
-                const QString fp = f.value(QStringLiteral("full_path")).toString();
-                const QString delim = f.value(QStringLiteral("delimiter")).toString(QStringLiteral("/"));
-                const int depth = qMax(0, static_cast<int>(fp.split(delim, Qt::SkipEmptyParts).size()) - 1);
-                customByAccount[aid].append(FolderItem{
-                    f.value(QStringLiteral("id")).toInteger(),
-                    aid,
-                    f.value(QStringLiteral("name")).toString(),
-                    fp,
-                    QStringLiteral("folder:%1:%2").arg(aid).arg(fp),
-                    role,
-                    iconForRole(role),
-                    f.value(QStringLiteral("unread_count")).toInt(),
-                    depth,
-                    false,
-                    true,
-                    false,
-                    false
-                });
-            }
-        }
-        for (auto it = customByAccount.begin(); it != customByAccount.end(); ++it) {
-            std::sort(it.value().begin(), it.value().end(), [](const FolderItem &a, const FolderItem &b) {
-                return a.fullPath.compare(b.fullPath, Qt::CaseInsensitive) < 0;
-            });
-            const QString accKey = QStringLiteral("acc:%1").arg(it.key());
-            const bool accExpanded = !m_collapsedKeys.contains(accKey);
-            const QString headerTitle = accountEmails.value(it.key()).isEmpty()
-                ? QStringLiteral("Account %1").arg(it.key())
-                : accountEmails.value(it.key());
-            m_items.append(FolderItem{
-                0, it.key(), headerTitle, QString(), accKey, QString(), QString(), 0, 0, true, accExpanded, true, false
-            });
-            if (!accExpanded) {
-                continue;
-            }
-            QString collapsedPrefix;
-            for (int i = 0; i < it.value().size(); ++i) {
-                FolderItem item = it.value()[i];
-                if (!collapsedPrefix.isEmpty() && item.fullPath.startsWith(collapsedPrefix)) {
-                    continue;
-                }
-                collapsedPrefix.clear();
-                item.hasChildren = (i + 1 < it.value().size())
-                    && it.value()[i + 1].fullPath.startsWith(item.fullPath + QLatin1Char('/'));
-                item.expanded = !m_collapsedKeys.contains(item.collapseKey);
-                if (item.hasChildren && !item.expanded) {
-                    collapsedPrefix = item.fullPath + QLatin1Char('/');
-                }
-                m_items.append(item);
-            }
-        }
     } else {
         auto effectiveGmailPath = [](const QString &fp) -> QString {
             if (fp.startsWith(QStringLiteral("[Gmail]/"), Qt::CaseInsensitive)) {
