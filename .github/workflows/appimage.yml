@@ -49,23 +49,17 @@ jobs:
             ca-certificates \
             hicolor-icon-theme \
             wget \
-            patchelf \
-            desktop-file-utils \
             file
 
-      - name: Install linuxdeploy and linuxdeploy-plugin-qt
+      - name: Install appimagetool
         run: |
-          mkdir -p /tmp/tools
-          wget -qO /tmp/tools/linuxdeploy.AppImage \
-            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
-          wget -qO /tmp/tools/linuxdeploy-plugin-qt.AppImage \
-            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
-          chmod +x /tmp/tools/*.AppImage
-          cd /tmp/tools
-          ./linuxdeploy.AppImage --appimage-extract && mv squashfs-root linuxdeploy-root
-          ./linuxdeploy-plugin-qt.AppImage --appimage-extract && mv squashfs-root linuxdeploy-qt-root
-          ln -sf /tmp/tools/linuxdeploy-root/AppRun /usr/local/bin/linuxdeploy
-          ln -sf /tmp/tools/linuxdeploy-qt-root/AppRun /usr/local/bin/linuxdeploy-plugin-qt
+          wget -qO /tmp/appimagetool.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool.AppImage
+          cd /tmp
+          ./appimagetool.AppImage --appimage-extract
+          mv squashfs-root /opt/appimagetool
+          ln -sf /opt/appimagetool/AppRun /usr/local/bin/appimagetool
 
       - name: Checkout repository
         uses: actions/checkout@v4
