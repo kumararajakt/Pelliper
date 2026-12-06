@@ -1,9 +1,11 @@
 add_executable(pelliper)
 
-ecm_add_qml_module(pelliper
-    URI "com.pelliper.app"
-    GENERATE_PLUGIN_SOURCE
-)
+if(PELLIPER_USE_KDE)
+    ecm_add_qml_module(pelliper
+        URI "com.pelliper.app"
+        GENERATE_PLUGIN_SOURCE
+    )
+endif()
 
 target_sources(pelliper PRIVATE
     main.cpp
@@ -25,31 +27,49 @@ target_sources(pelliper PRIVATE
     models/ThreadListModel.cpp
 )
 
-ecm_target_qml_sources(pelliper
-    SOURCES
-        qml/Main.qml
-        qml/components/AppMenuBar.qml
-        qml/components/AppShortcuts.qml
-        qml/components/FolderDrawer.qml
-        qml/components/FolderSidebar.qml
-        qml/components/HtmlFallbackView.qml
-        qml/components/HtmlWebView.qml
-        qml/components/MessageListPane.qml
-        qml/components/MessageViewPane.qml
-        qml/dialogs/AboutDialog.qml
-        qml/dialogs/AccountSetupDialog.qml
-        qml/dialogs/ComposerDialog.qml
-        qml/dialogs/SettingsDialog.qml
-        qml/pages/LoadingPage.qml
-        qml/pages/MailPage.qml
-        qml/pages/WelcomePage.qml
-)
+if(PELLIPER_USE_KDE)
+    ecm_target_qml_sources(pelliper
+        SOURCES
+            kirigami-qml/Main.qml
+            kirigami-qml/components/AppMenuBar.qml
+            kirigami-qml/components/AppShortcuts.qml
+            kirigami-qml/components/FolderDrawer.qml
+            kirigami-qml/components/FolderSidebar.qml
+            kirigami-qml/components/HtmlFallbackView.qml
+            kirigami-qml/components/HtmlWebView.qml
+            kirigami-qml/components/MessageListPane.qml
+            kirigami-qml/components/MessageViewPane.qml
+            kirigami-qml/dialogs/AboutDialog.qml
+            kirigami-qml/dialogs/AccountSetupDialog.qml
+            kirigami-qml/dialogs/ComposerDialog.qml
+            kirigami-qml/dialogs/SettingsDialog.qml
+            kirigami-qml/pages/LoadingPage.qml
+            kirigami-qml/pages/MailPage.qml
+            kirigami-qml/pages/WelcomePage.qml
+    )
 
-set_source_files_properties(../packaging/pelliper.notifyrc PROPERTIES QT_RESOURCE_ALIAS "pelliper.notifyrc")
-qt_add_resources(pelliper "pelliper_notifyrc"
-    PREFIX "/knotifications6"
-    FILES ../packaging/pelliper.notifyrc
-)
+    set_source_files_properties(../packaging/pelliper.notifyrc PROPERTIES QT_RESOURCE_ALIAS "pelliper.notifyrc")
+    qt_add_resources(pelliper "pelliper_notifyrc"
+        PREFIX "/knotifications6"
+        FILES ../packaging/pelliper.notifyrc
+    )
+
+    target_compile_definitions(pelliper PRIVATE PELLIPER_USE_KDE=1)
+else()
+    file(GLOB_RECURSE PELLIPER_QT_QML_FILES CONFIGURE_DEPENDS
+        RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+        "qml/*.qml"
+    )
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/qml/theme/Theme.qml")
+        set_source_files_properties(qml/theme/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+    endif()
+
+    qt_add_qml_module(pelliper
+        URI "com.pelliper.app"
+        VERSION 1.0
+        QML_FILES ${PELLIPER_QT_QML_FILES}
+    )
+endif()
 
 target_link_libraries(pelliper PRIVATE
     Qt6::Core
@@ -59,14 +79,20 @@ target_link_libraries(pelliper PRIVATE
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::Network
-    KF6::Kirigami
-    KF6::I18n
-    KF6::I18nQml
-    KF6::CoreAddons
-    KF6::IconThemes
-    KF6::Notifications
-    KF6::DBusAddons
+    Qt6::DBus
 )
+
+if(PELLIPER_USE_KDE)
+    target_link_libraries(pelliper PRIVATE
+        KF6::Kirigami
+        KF6::I18n
+        KF6::I18nQml
+        KF6::CoreAddons
+        KF6::IconThemes
+        KF6::Notifications
+        KF6::DBusAddons
+    )
+endif()
 
 if(Qt6WebEngineQuick_FOUND)
     target_sources(pelliper PRIVATE
@@ -77,4 +103,8 @@ if(Qt6WebEngineQuick_FOUND)
     target_compile_definitions(pelliper PRIVATE HAVE_WEBENGINE=1)
 endif()
 
-install(TARGETS pelliper ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+if(PELLIPER_USE_KDE)
+    install(TARGETS pelliper ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+else()
+    install(TARGETS pelliper RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()

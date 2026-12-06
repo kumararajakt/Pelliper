@@ -1,14 +1,33 @@
 #include "NotificationService.h"
 #include "../ipc/DaemonClient.h"
 
+#include <QJsonArray>
+
+#ifdef PELLIPER_USE_KDE
 #include <KLocalizedString>
 #include <KNotification>
-#include <QJsonArray>
+#else
+#include <QDBusConnection>
+#include <QDBusInterface>
+#include <QDBusReply>
+#include <QStringList>
+#include <QVariantMap>
+#endif
 
 NotificationService::NotificationService(DaemonClient *client, QObject *parent)
     : QObject(parent)
 {
     connect(client, &DaemonClient::notificationReceived, this, &NotificationService::onNotification);
+
+#ifndef PELLIPER_USE_KDE
+    QDBusConnection::sessionBus().connect(
+        QStringLiteral("org.freedesktop.Notifications"),
+        QStringLiteral("/org/freedesktop/Notifications"),
+        QStringLiteral("org.freedesktop.Notifications"),
+        QStringLiteral("ActionInvoked"),
+        this,
+        SLOT(onDbusActionInvoked(uint,QString)));
+#endif
 }
 
 void NotificationService::onNotification(const QString &method, const QJsonObject &params)
@@ -43,6 +62,8 @@ void NotificationService::onNotification(const QString &method, const QJsonObjec
     }
 
     const QJsonObject first = unreadSummaries.first().toObject();
+
+#ifdef PELLIPER_USE_KDE
     const QString subject = first.value(QStringLiteral("subject")).toString(i18n("New email"));
     const QString snippet = first.value(QStringLiteral("snippet")).toString();
 
@@ -57,4 +78,44 @@ void NotificationService::onNotification(const QString &method, const QJsonObjec
     connect(openAction, &KNotificationAction::activated, this, &NotificationService::openWindowRequested);
 
     notif->sendEvent();
+#else
+    const QString subject = first.value(QStringLiteral("subject")).toString(tr("New email"));
+    const QString snippet = first.value(QStringLiteral("snippet")).toString();
+    const QString title = unreadSummaries.size() > 1
+                              ? tr("%n new message(s)", "", static_cast<int>(unreadSummaries.size()))
+                              : subject;
+    const QString body = snippet.isEmpty() ? subject : snippet;
+
+    QDBusInterface iface(QStringLiteral("org.freedesktop.Notifications"),
+                         QStringLiteral("/org/freedesktop/Notifications"),
+                         QStringLiteral("org.freedesktop.Notifications"),
+                         QDBusConnection::sessionBus());
+    if (!iface.isValid()) {
+        return;
+    }
+
+    const QStringList actions = {QStringLiteral("default"), tr("Open")};
+    const QVariantMap hints = {{QStringLiteral("desktop-entry"), QStringLiteral("com.pelliper.Pelliper")}};
+    const QDBusReply<uint> reply = iface.call(QStringLiteral("Notify"),
+                                              QStringLiteral("Pelliper"),
+                                              m_lastNotificationId,
+                                              QStringLiteral("mail-receive"),
+                                              title,
+                                              body,
+                                              actions,
+                                              hints,
+                                              5000);
+    if (reply.isValid()) {
+        m_lastNotificationId = reply.value();
+    }
+#endif
 }
+
+#ifndef PELLIPER_USE_KDE
+void NotificationService::onDbusActionInvoked(uint id, const QString &actionKey)
+{
+    if (id == m_lastNotificationId && actionKey == QStringLiteral("default")) {
+        Q_EMIT openWindowRequested();
+    }
+}
+#endif

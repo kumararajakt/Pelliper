@@ -7,9 +7,14 @@
 #include <QSystemTrayIcon>
 #include <QWindow>
 
+#ifdef PELLIPER_USE_KDE
 #include <KDBusService>
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
+#else
+#include <QLocalServer>
+#include <QLocalSocket>
+#endif
 
 #include "app/AccountController.h"
 #include "app/AppSettings.h"
@@ -37,17 +42,40 @@ int main(int argc, char *argv[])
     QtWebEngineQuick::initialize();
 #endif
     QApplication app(argc, argv);
+
+#ifdef PELLIPER_USE_KDE
     KLocalizedString::setApplicationDomain("pelliper");
+#endif
 
     QCoreApplication::setOrganizationName(QStringLiteral("Pelliper"));
     QCoreApplication::setApplicationName(QStringLiteral("pelliper"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QGuiApplication::setDesktopFileName(QStringLiteral("com.pelliper.Pelliper"));
 
+#ifdef PELLIPER_USE_KDE
     KDBusService dbusService(KDBusService::Unique);
+#else
+    const QString singleInstanceKey = QStringLiteral("com.pelliper.Pelliper.instance");
+    {
+        QLocalSocket probe;
+        probe.connectToServer(singleInstanceKey);
+        if (probe.waitForConnected(200)) {
+            probe.write("activate\n");
+            probe.waitForBytesWritten(200);
+            return 0;
+        }
+    }
+    QLocalServer::removeServer(singleInstanceKey);
+    QLocalServer instanceServer;
+    instanceServer.listen(singleInstanceKey);
+#endif
 
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
+#ifdef PELLIPER_USE_KDE
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
+#else
+        QQuickStyle::setStyle(QStringLiteral("Fusion"));
+#endif
     }
 
     AppSettings appSettings;
@@ -67,7 +95,9 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+#ifdef PELLIPER_USE_KDE
     engine.rootContext()->setContextObject(new KLocalizedQmlContext(&engine));
+#endif
     engine.rootContext()->setContextProperty(QStringLiteral("appSettings"), &appSettings);
     engine.rootContext()->setContextProperty(QStringLiteral("daemonClient"), &daemonClient);
     engine.rootContext()->setContextProperty(QStringLiteral("accountController"), &accountController);
@@ -105,14 +135,25 @@ int main(int argc, char *argv[])
     };
 
     QObject::connect(&notificationService, &NotificationService::openWindowRequested, &app, showMainWindow);
+#ifdef PELLIPER_USE_KDE
     QObject::connect(&dbusService, &KDBusService::activateRequested, &app, [showMainWindow](const QStringList &, const QString &) {
         showMainWindow();
     });
+#else
+    QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&instanceServer, showMainWindow]() {
+        while (auto *sock = instanceServer.nextPendingConnection()) {
+            sock->deleteLater();
+        }
+        showMainWindow();
+    });
+#endif
 
     // Always-enabled System Tray Icon
     if (QSystemTrayIcon::isSystemTrayAvailable()) {
         app.setQuitOnLastWindowClosed(false);
-        auto *tray = new QSystemTrayIcon(QIcon::fromTheme(QStringLiteral("mail-client")), &app);
+        const QIcon trayIcon = QIcon::fromTheme(QStringLiteral("mail-client"),
+                                                QIcon::fromTheme(QStringLiteral("internet-mail")));
+        auto *tray = new QSystemTrayIcon(trayIcon, &app);
         tray->setToolTip(QStringLiteral("Pelliper"));
 
         auto *trayMenu = new QMenu();
