@@ -1,8 +1,17 @@
 # Maintainer: Pelliper Contributors
-pkgname=pelliper
+_use_kde="${PELLIPER_USE_KDE:-OFF}"
+if [[ "${_use_kde}" == "ON" ]]; then
+    pkgname=pelliper-kirigami
+    pkgdesc="Independent Qt/Kirigami email client backed by pelliper-daemon"
+    provides=('pelliper')
+    conflicts=('pelliper')
+else
+    pkgname=pelliper
+    pkgdesc="Independent pure Qt 6 email client backed by pelliper-daemon"
+    conflicts=('pelliper-kirigami')
+fi
 pkgver=0.1.0
 pkgrel=1
-pkgdesc="Independent Qt/Kirigami email client backed by pelliper-daemon"
 arch=('x86_64')
 url="https://github.com/kumararajakt/pelliper"
 license=('GPL-3.0-or-later')
@@ -10,13 +19,6 @@ depends=(
     'qt6-base'
     'qt6-declarative'
     'qt6-webengine'
-    'kirigami'
-    'ki18n'
-    'kcoreaddons'
-    'kiconthemes'
-    'knotifications'
-    'qqc2-desktop-style'
-    'kdbusaddons'
     'openssl'
     'ca-certificates'
     'hicolor-icon-theme'
@@ -24,9 +26,20 @@ depends=(
 makedepends=(
     'cmake'
     'ninja'
-    'extra-cmake-modules'
     'rust'
 )
+if [[ "${_use_kde}" == "ON" ]]; then
+    depends+=(
+        'kirigami'
+        'ki18n'
+        'kcoreaddons'
+        'kiconthemes'
+        'knotifications'
+        'qqc2-desktop-style'
+        'kdbusaddons'
+    )
+    makedepends+=('extra-cmake-modules')
+fi
 options=('!lto')
 
 build() {
@@ -35,7 +48,8 @@ build() {
 
     cmake -B "${srcdir}/build" -S "${repo_root}" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX=/usr
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DPELLIPER_USE_KDE="${_use_kde}"
     cmake --build "${srcdir}/build"
 
     rm -rf "${srcdir}/daemon"

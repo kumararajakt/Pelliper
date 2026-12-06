@@ -11,10 +11,18 @@ permissions:
 
 jobs:
   archlinux:
-    name: Build Arch Linux Package (x86_64)
+    name: Build ${{ matrix.variant.label }} (x86_64)
     runs-on: ubuntu-24.04
     container:
       image: archlinux:base-devel
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+          - label: archlinux
+            use_kde: "OFF"
+          - label: archlinux_kirigami
+            use_kde: "ON"
 
     steps:
       - name: Initialize pacman and install build dependencies
@@ -52,6 +60,7 @@ jobs:
 
       - name: Build Arch Linux package
         env:
+          PELLIPER_USE_KDE: ${{ matrix.variant.use_kde }}
           PELLIPER_GOOGLE_CLIENT_ID: ${{ secrets.PELLIPER_GOOGLE_CLIENT_ID }}
           PELLIPER_GOOGLE_CLIENT_SECRET: ${{ secrets.PELLIPER_GOOGLE_CLIENT_SECRET }}
           PKGDEST: /tmp/arch-pkg
@@ -60,12 +69,12 @@ jobs:
           export PELLIPER_SRC_DIR="$PWD"
           mkdir -p "$BUILDDIR"
           chown -R builder:builder "$BUILDDIR"
-          su builder -s /bin/bash -c "cd '$PWD/packaging/arch' && makepkg -f --noconfirm"
+          su builder -s /bin/bash -c "cd '$PWD/packaging/arch' && PELLIPER_USE_KDE='$PELLIPER_USE_KDE' makepkg -f --noconfirm"
 
       - name: Upload Arch Linux package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pelliper-archlinux-x86_64
+          name: ${{ matrix.variant.label }}-x86_64
           path: /tmp/arch-pkg/*.pkg.tar.zst
           if-no-files-found: error
 

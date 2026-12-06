@@ -11,8 +11,18 @@ permissions:
 
 jobs:
   flatpak:
-    name: Build Flatpak (x86_64)
+    name: Build ${{ matrix.variant.label }} (x86_64)
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+          - label: flatpak
+            use_kde: "OFF"
+            bundle: Pelliper-Qt-x86_64.flatpak
+          - label: flatpak_kirigami
+            use_kde: "ON"
+            bundle: Pelliper-Kirigami-x86_64.flatpak
 
     steps:
       - name: Checkout repository
@@ -23,7 +33,7 @@ jobs:
       - name: Install flatpak and flatpak-builder
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder
+          sudo apt-get install -y flatpak flatpak-builder jq
           sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           sudo flatpak install -y --noninteractive flathub \
             org.kde.Platform//6.10 \
@@ -31,11 +41,17 @@ jobs:
             io.qt.qtwebengine.BaseApp//6.10 \
             org.freedesktop.Sdk.Extension.rust-stable//25.08
 
-      - name: Inject Google OAuth build-time credentials (if configured)
+      - name: Configure manifest for variant and OAuth credentials
         env:
           GOOGLE_CID: ${{ secrets.PELLIPER_GOOGLE_CLIENT_ID }}
           GOOGLE_CSEC: ${{ secrets.PELLIPER_GOOGLE_CLIENT_SECRET }}
+          USE_KDE: ${{ matrix.variant.use_kde }}
         run: |
+          jq --arg kde "$USE_KDE" \
+            '(.modules[] | select(.name == "pelliper") | ."config-opts") = ["-DPELLIPER_USE_KDE=" + $kde]' \
+            packaging/com.pelliper.Pelliper.json > packaging/com.pelliper.Pelliper.json.tmp
+          mv packaging/com.pelliper.Pelliper.json.tmp packaging/com.pelliper.Pelliper.json
+
           if [ -n "$GOOGLE_CID" ] && [ -n "$GOOGLE_CSEC" ]; then
             jq --arg cid "$GOOGLE_CID" --arg csec "$GOOGLE_CSEC" \
               '(.modules[] | select(.name == "pelliper-daemon") | ."build-options".env) += {
@@ -48,12 +64,19 @@ jobs:
       - name: Build Flatpak bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          bundle: com.pelliper.Pelliper.flatpak
+          bundle: ${{ matrix.variant.bundle }}
           manifest-path: packaging/com.pelliper.Pelliper.json
-          cache-key: flatpak-${{ hashFiles('packaging/com.pelliper.Pelliper.json', 'packaging/cargo-sources.json') }}
+          cache-key: flatpak-${{ matrix.variant.label }}-${{ hashFiles('packaging/com.pelliper.Pelliper.json', 'packaging/cargo-sources.json') }}
+
+      - name: Upload Flatpak artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.variant.label }}-x86_64
+          path: ${{ matrix.variant.bundle }}
+          if-no-files-found: error
 
       - name: Publish to GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: com.pelliper.Pelliper.flatpak
+          files: ${{ matrix.variant.bundle }}
