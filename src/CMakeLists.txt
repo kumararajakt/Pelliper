@@ -67,9 +67,16 @@ else()
     qt_add_qml_module(pelliper
         URI "com.pelliper.app"
         VERSION 1.0
+        RESOURCE_PREFIX "/qt/qml"
         QML_FILES ${PELLIPER_QT_QML_FILES}
     )
 endif()
+
+set_source_files_properties(../packaging/com.pelliper.Pelliper.svg PROPERTIES QT_RESOURCE_ALIAS "pelliper.svg")
+qt_add_resources(pelliper "pelliper_icons"
+    PREFIX "/icons"
+    FILES ../packaging/com.pelliper.Pelliper.svg
+)
 
 target_link_libraries(pelliper PRIVATE
     Qt6::Core

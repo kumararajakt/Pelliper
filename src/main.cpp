@@ -51,6 +51,8 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(QStringLiteral("pelliper"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QGuiApplication::setDesktopFileName(QStringLiteral("com.pelliper.Pelliper"));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("mail-client"),
+                                       QIcon(QStringLiteral(":/icons/pelliper.svg"))));
 
 #ifdef PELLIPER_USE_KDE
     KDBusService dbusService(KDBusService::Unique);
@@ -150,7 +152,7 @@ int main(int argc, char *argv[])
     if (QSystemTrayIcon::isSystemTrayAvailable()) {
         app.setQuitOnLastWindowClosed(false);
         const QIcon trayIcon = QIcon::fromTheme(QStringLiteral("mail-client"),
-                                                QIcon::fromTheme(QStringLiteral("internet-mail")));
+                                                QIcon(QStringLiteral(":/icons/pelliper.svg")));
         auto *tray = new QSystemTrayIcon(trayIcon, &app);
         tray->setToolTip(QStringLiteral("Pelliper"));
 
