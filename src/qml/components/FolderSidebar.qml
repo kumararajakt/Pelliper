@@ -126,9 +126,11 @@ Rectangle {
                         Layout.preferredWidth: (model.depth + (model.isUnified ? 0 : 1)) * Theme.largeSpacing
                     }
                     Controls.ToolButton {
-                        visible: model.hasChildren
-                        implicitWidth: Theme.iconSizeSmall + 4
-                        implicitHeight: Theme.iconSizeSmall + 4
+                        visible: !model.isHeader || model.hasChildren
+                        enabled: model.hasChildren
+                        opacity: model.hasChildren ? 1.0 : 0.0
+                        implicitWidth: Theme.iconSizeSmall
+                        implicitHeight: Theme.iconSizeSmall
                         padding: 0
                         flat: true
                         contentItem: Controls.Label {
