@@ -10,6 +10,14 @@ Item {
     property bool showBackButton: false
     property bool preferPlainText: false
     property double pendingSaveAttId: 0
+    property bool headerDetailsExpanded: false
+
+    Connections {
+        target: messageController
+        function onMessageChanged() {
+            viewPane.headerDetailsExpanded = false
+        }
+    }
 
     signal backRequested()
     signal replyRequested()
@@ -27,6 +35,27 @@ Item {
     function initialLetter(raw) {
         const s = (raw || "?").replace(/["<>]/g, "").trim()
         return s.length > 0 ? s[0].toUpperCase() : "?"
+    }
+
+    function avatarInitials(name) {
+        const cleaned = (name || "?").replace(/["<>]/g, "").trim()
+        if (cleaned.length === 0) return "?"
+        const parts = cleaned.split(/\s+/).filter(p => p.length > 0)
+        if (parts.length >= 2) {
+            return (parts[0][0] + parts[1][0]).toUpperCase()
+        }
+        return cleaned[0].toUpperCase()
+    }
+
+    function avatarColor(name) {
+        const s = name || ""
+        let hash = 0
+        for (let i = 0; i < s.length; ++i) {
+            hash = ((hash << 5) - hash) + s.charCodeAt(i)
+            hash |= 0
+        }
+        const hue = (Math.abs(hash) % 360) / 360.0
+        return Qt.hsla(hue, 0.55, 0.42, 1.0)
     }
 
     function openAddressPopup(targetItem, displayText, addressOnly) {
@@ -88,6 +117,10 @@ Item {
             path = "<path d='M11.5 2.5l2 2-7.5 7.5H4v-2l7.5-7.5zM3 13.5h10' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
         } else if (name === "search-mail") {
             path = "<path d='M2 4.5A1.5 1.5 0 0 1 3.5 3h9A1.5 1.5 0 0 1 14 4.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 10.5v-6zm0 .5l6 4 6-4' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linejoin='round'/>"
+        } else if (name === "chevron-down") {
+            path = "<path d='M4 6l4 4 4-4' fill='none' stroke='" + c + "' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else if (name === "chevron-up") {
+            path = "<path d='M4 10l4-4 4 4' fill='none' stroke='" + c + "' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/>"
         }
         return "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>" + path + "</svg>"
     }
@@ -466,7 +499,7 @@ Item {
             color: Theme.separatorColor
         }
 
-        // Padded Header Box: Subject + Uniform From / To / Cc / Bcc + Attachments
+        // Padded Header Box: Subject + Compact From Header + Expandable Details + Attachments
         ColumnLayout {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.largeSpacing
@@ -484,125 +517,281 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            GridLayout {
+            RowLayout {
                 Layout.fillWidth: true
-                columns: 2
-                columnSpacing: Theme.largeSpacing * 1.5
-                rowSpacing: 4
+                spacing: 12
 
-                // From
-                Controls.Label {
-                    text: qsTr("From")
-                    color: Theme.disabledTextColor
-                    Layout.preferredWidth: 38
+                Item {
+                    Layout.preferredWidth: 40
+                    Layout.preferredHeight: 40
                     Layout.alignment: Qt.AlignVCenter
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.largeSpacing
 
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 20
+                        visible: headerAvatarImage.status !== Image.Ready
+                        color: viewPane.avatarColor(messageController.senderName.length > 0 ? messageController.senderName : messageController.senderAddress)
+
+                        Controls.Label {
+                            anchors.centerIn: parent
+                            text: viewPane.avatarInitials(messageController.senderName.length > 0 ? messageController.senderName : messageController.senderAddress)
+                            color: "#ffffff"
+                            font.bold: true
+                            font.pointSize: Theme.smallFont.pointSize + 1
+                        }
+                    }
+
+                    Image {
+                        id: headerAvatarImage
+                        anchors.fill: parent
+                        asynchronous: true
+                        cache: true
+                        sourceSize.width: 80
+                        sourceSize.height: 80
+                        visible: status === Image.Ready
+                        source: messageController.senderAddress && messageController.senderAddress.length > 0
+                            ? ("image://avatar/" + encodeURIComponent(messageController.senderAddress))
+                            : ""
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.largeSpacing
+
+                        Controls.Label {
+                            id: fromNameLabel
+                            Layout.fillWidth: true
+                            text: messageController.senderName.length > 0
+                                ? messageController.senderName
+                                : messageController.senderAddress
+                            color: fromMouse.containsMouse ? Theme.linkColor : Theme.textColor
+                            font.bold: true
+                            font.underline: fromMouse.containsMouse
+                            elide: Text.ElideRight
+
+                            MouseArea {
+                                id: fromMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: viewPane.openAddressPopup(
+                                    fromNameLabel,
+                                    messageController.senderName.length > 0 && messageController.senderName !== messageController.senderAddress
+                                        ? (messageController.senderName + " <" + messageController.senderAddress + ">")
+                                        : messageController.senderAddress,
+                                    messageController.senderAddress
+                                )
+                            }
+                        }
+
+                        Controls.Label {
+                            text: messageController.dateText
+                            color: Theme.disabledTextColor
+                            font.pointSize: Theme.smallFont.pointSize
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        Controls.Label {
+                            id: fromSummaryLabel
+                            Layout.fillWidth: false
+                            Layout.maximumWidth: Math.max(80, parent.width - detailsToggleBtn.width - 8)
+                            text: messageController.senderAddress
+                            color: Theme.disabledTextColor
+                            font.pointSize: Theme.smallFont.pointSize
+                            elide: Text.ElideRight
+                        }
+
+                        Controls.ToolButton {
+                            id: detailsToggleBtn
+                            implicitWidth: 22
+                            implicitHeight: 20
+                            padding: 0
+                            Layout.alignment: Qt.AlignVCenter
+                            onClicked: viewPane.headerDetailsExpanded = !viewPane.headerDetailsExpanded
+                            Controls.ToolTip.visible: hovered
+                            Controls.ToolTip.text: viewPane.headerDetailsExpanded ? qsTr("Hide details") : qsTr("Show details")
+                            background: Rectangle {
+                                radius: 4
+                                color: parent.hovered ? Theme.hoverColor : "transparent"
+                            }
+                            contentItem: Item {
+                                Image {
+                                    anchors.centerIn: parent
+                                    width: 14
+                                    height: 14
+                                    sourceSize.width: 28
+                                    sourceSize.height: 28
+                                    source: viewPane.viewIconSvg(
+                                        viewPane.headerDetailsExpanded ? "chevron-up" : "chevron-down",
+                                        Theme.disabledTextColor
+                                    )
+                                }
+                            }
+                        }
+
+                        Item { Layout.fillWidth: true }
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: viewPane.headerDetailsExpanded
+                Layout.fillWidth: true
+                radius: 6
+                color: Theme.alternateBackgroundColor
+                border.width: 1
+                border.color: Theme.separatorColor
+                implicitHeight: detailsGrid.implicitHeight + Theme.largeSpacing * 2
+
+                GridLayout {
+                    id: detailsGrid
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        top: parent.top
+                        margins: Theme.largeSpacing
+                    }
+                    columns: 2
+                    columnSpacing: Theme.largeSpacing * 1.5
+                    rowSpacing: 4
+
+                    // From
                     Controls.Label {
-                        id: fromValueLabel
+                        text: qsTr("From")
+                        color: Theme.disabledTextColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        Layout.preferredWidth: 38
+                        Layout.alignment: Qt.AlignTop
+                    }
+                    Controls.Label {
+                        id: detailFromLabel
                         Layout.fillWidth: true
                         text: messageController.senderName.length > 0 && messageController.senderName !== messageController.senderAddress
                             ? (messageController.senderName + " <" + messageController.senderAddress + ">")
                             : messageController.senderAddress
-                        color: fromMouse.containsMouse ? Theme.linkColor : Theme.textColor
-                        font.bold: true
-                        font.underline: fromMouse.containsMouse
-                        elide: Text.ElideRight
+                        color: detailFromMouse.containsMouse ? Theme.linkColor : Theme.textColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        font.underline: detailFromMouse.containsMouse
+                        wrapMode: Text.Wrap
 
                         MouseArea {
-                            id: fromMouse
+                            id: detailFromMouse
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: viewPane.openAddressPopup(fromValueLabel, fromValueLabel.text, messageController.senderAddress)
+                            onClicked: viewPane.openAddressPopup(detailFromLabel, detailFromLabel.text, messageController.senderAddress)
                         }
                     }
 
+                    // To
                     Controls.Label {
-                        text: messageController.dateText
+                        visible: messageController.toText.length > 0
+                        text: qsTr("To")
                         color: Theme.disabledTextColor
                         font.pointSize: Theme.smallFont.pointSize
+                        Layout.preferredWidth: 38
+                        Layout.alignment: Qt.AlignTop
                     }
-                }
+                    Controls.Label {
+                        id: toValueLabel
+                        visible: messageController.toText.length > 0
+                        Layout.fillWidth: true
+                        text: messageController.toText
+                        color: toMouse.containsMouse ? Theme.linkColor : Theme.textColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        font.underline: toMouse.containsMouse
+                        wrapMode: Text.Wrap
 
-                // To
-                Controls.Label {
-                    visible: messageController.toText.length > 0
-                    text: qsTr("To")
-                    color: Theme.disabledTextColor
-                    Layout.preferredWidth: 38
-                    Layout.alignment: Qt.AlignVCenter
-                }
-                Controls.Label {
-                    id: toValueLabel
-                    visible: messageController.toText.length > 0
-                    Layout.fillWidth: true
-                    text: messageController.toText
-                    color: toMouse.containsMouse ? Theme.linkColor : Theme.textColor
-                    font.underline: toMouse.containsMouse
-                    elide: Text.ElideRight
-
-                    MouseArea {
-                        id: toMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: viewPane.openAddressPopup(toValueLabel, messageController.toText, "")
+                        MouseArea {
+                            id: toMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: viewPane.openAddressPopup(toValueLabel, messageController.toText, "")
+                        }
                     }
-                }
 
-                // Cc
-                Controls.Label {
-                    visible: messageController.ccText.length > 0
-                    text: qsTr("Cc")
-                    color: Theme.disabledTextColor
-                    Layout.preferredWidth: 38
-                    Layout.alignment: Qt.AlignVCenter
-                }
-                Controls.Label {
-                    id: ccValueLabel
-                    visible: messageController.ccText.length > 0
-                    Layout.fillWidth: true
-                    text: messageController.ccText
-                    color: ccMouse.containsMouse ? Theme.linkColor : Theme.textColor
-                    font.underline: ccMouse.containsMouse
-                    elide: Text.ElideRight
-
-                    MouseArea {
-                        id: ccMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: viewPane.openAddressPopup(ccValueLabel, messageController.ccText, "")
+                    // Cc
+                    Controls.Label {
+                        visible: messageController.ccText.length > 0
+                        text: qsTr("Cc")
+                        color: Theme.disabledTextColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        Layout.preferredWidth: 38
+                        Layout.alignment: Qt.AlignTop
                     }
-                }
+                    Controls.Label {
+                        id: ccValueLabel
+                        visible: messageController.ccText.length > 0
+                        Layout.fillWidth: true
+                        text: messageController.ccText
+                        color: ccMouse.containsMouse ? Theme.linkColor : Theme.textColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        font.underline: ccMouse.containsMouse
+                        wrapMode: Text.Wrap
 
-                // Bcc
-                Controls.Label {
-                    visible: messageController.bccText.length > 0
-                    text: qsTr("Bcc")
-                    color: Theme.disabledTextColor
-                    Layout.preferredWidth: 38
-                    Layout.alignment: Qt.AlignVCenter
-                }
-                Controls.Label {
-                    id: bccValueLabel
-                    visible: messageController.bccText.length > 0
-                    Layout.fillWidth: true
-                    text: messageController.bccText
-                    color: bccMouse.containsMouse ? Theme.linkColor : Theme.textColor
-                    font.underline: bccMouse.containsMouse
-                    elide: Text.ElideRight
+                        MouseArea {
+                            id: ccMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: viewPane.openAddressPopup(ccValueLabel, messageController.ccText, "")
+                        }
+                    }
 
-                    MouseArea {
-                        id: bccMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: viewPane.openAddressPopup(bccValueLabel, messageController.bccText, "")
+                    // Bcc
+                    Controls.Label {
+                        visible: messageController.bccText.length > 0
+                        text: qsTr("Bcc")
+                        color: Theme.disabledTextColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        Layout.preferredWidth: 38
+                        Layout.alignment: Qt.AlignTop
+                    }
+                    Controls.Label {
+                        id: bccValueLabel
+                        visible: messageController.bccText.length > 0
+                        Layout.fillWidth: true
+                        text: messageController.bccText
+                        color: bccMouse.containsMouse ? Theme.linkColor : Theme.textColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        font.underline: bccMouse.containsMouse
+                        wrapMode: Text.Wrap
+
+                        MouseArea {
+                            id: bccMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: viewPane.openAddressPopup(bccValueLabel, messageController.bccText, "")
+                        }
+                    }
+
+                    // Date
+                    Controls.Label {
+                        visible: messageController.dateText.length > 0
+                        text: qsTr("Date")
+                        color: Theme.disabledTextColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        Layout.preferredWidth: 38
+                        Layout.alignment: Qt.AlignTop
+                    }
+                    Controls.Label {
+                        visible: messageController.dateText.length > 0
+                        Layout.fillWidth: true
+                        text: messageController.dateText
+                        color: Theme.textColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        wrapMode: Text.Wrap
                     }
                 }
             }
