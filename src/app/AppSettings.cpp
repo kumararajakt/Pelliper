@@ -1,8 +1,20 @@
 #include "AppSettings.h"
 
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTextStream>
+
+namespace {
+constexpr auto kDesktopId = "com.pelliper.Pelliper.desktop";
+}
+
 AppSettings::AppSettings(QObject *parent)
     : QObject(parent)
 {
+    refreshDefaultMailClient();
 }
 
 QString AppSettings::folderMode() const
@@ -90,4 +102,54 @@ void AppSettings::setWindowMaximized(bool maximized)
     }
     m_settings.setValue(QStringLiteral("ui/windowMaximized"), maximized);
     Q_EMIT windowGeometryChanged();
+}
+
+void AppSettings::refreshDefaultMailClient()
+{
+    QProcess proc;
+    proc.start(QStringLiteral("xdg-mime"),
+               {QStringLiteral("query"), QStringLiteral("default"), QStringLiteral("x-scheme-handler/mailto")});
+    bool isDefault = false;
+    if (proc.waitForFinished(1500) && proc.exitCode() == 0) {
+        const QString handler = QString::fromUtf8(proc.readAllStandardOutput()).trimmed();
+        isDefault = (handler == QLatin1String(kDesktopId) || handler == QLatin1String("pelliper.desktop"));
+    }
+    if (m_isDefaultMailClient != isDefault) {
+        m_isDefaultMailClient = isDefault;
+        Q_EMIT defaultMailClientChanged();
+    }
+}
+
+void AppSettings::setAsDefaultMailClient()
+{
+    if (QStandardPaths::locate(QStandardPaths::ApplicationsLocation, QLatin1String(kDesktopId)).isEmpty()) {
+        const QString appsDir = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation);
+        if (!appsDir.isEmpty()) {
+            QDir().mkpath(appsDir);
+            QFile desktopFile(appsDir + QLatin1Char('/') + QLatin1String(kDesktopId));
+            if (desktopFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+                QTextStream out(&desktopFile);
+                out << "[Desktop Entry]\n"
+                    << "Name=Pelliper\n"
+                    << "GenericName=Email Client\n"
+                    << "Comment=Independent Qt/Kirigami email client backed by pelliper-daemon\n"
+                    << "Exec=\"" << QCoreApplication::applicationFilePath() << "\" %u\n"
+                    << "Icon=com.pelliper.Pelliper\n"
+                    << "Terminal=false\n"
+                    << "Type=Application\n"
+                    << "Categories=Network;Email;Qt;\n"
+                    << "MimeType=x-scheme-handler/mailto;\n"
+                    << "StartupNotify=true\n";
+            }
+        }
+    }
+
+    QProcess::execute(QStringLiteral("xdg-settings"),
+                      {QStringLiteral("set"), QStringLiteral("default-url-scheme-handler"),
+                       QStringLiteral("mailto"), QLatin1String(kDesktopId)});
+    QProcess::execute(QStringLiteral("xdg-mime"),
+                      {QStringLiteral("default"), QLatin1String(kDesktopId),
+                       QStringLiteral("x-scheme-handler/mailto")});
+
+    refreshDefaultMailClient();
 }

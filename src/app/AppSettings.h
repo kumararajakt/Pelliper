@@ -13,6 +13,7 @@ class AppSettings : public QObject
     Q_PROPERTY(int windowWidth READ windowWidth WRITE setWindowWidth NOTIFY windowGeometryChanged)
     Q_PROPERTY(int windowHeight READ windowHeight WRITE setWindowHeight NOTIFY windowGeometryChanged)
     Q_PROPERTY(bool windowMaximized READ windowMaximized WRITE setWindowMaximized NOTIFY windowGeometryChanged)
+    Q_PROPERTY(bool isDefaultMailClient READ isDefaultMailClient NOTIFY defaultMailClientChanged)
 
 public:
     explicit AppSettings(QObject *parent = nullptr);
@@ -35,12 +36,18 @@ public:
     bool windowMaximized() const;
     void setWindowMaximized(bool maximized);
 
+    bool isDefaultMailClient() const { return m_isDefaultMailClient; }
+    Q_INVOKABLE void refreshDefaultMailClient();
+    Q_INVOKABLE void setAsDefaultMailClient();
+
 Q_SIGNALS:
     void folderModeChanged();
     void showBodyPreviewChanged();
     void undoSendSecsChanged();
     void windowGeometryChanged();
+    void defaultMailClientChanged();
 
 private:
     QSettings m_settings;
+    bool m_isDefaultMailClient = false;
 };
