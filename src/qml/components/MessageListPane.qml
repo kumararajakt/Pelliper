@@ -880,7 +880,7 @@ ColumnLayout {
             delegate: Controls.ItemDelegate {
                 id: msgDelegate
                 width: messageList.width
-                implicitHeight: msgDelegateCol.implicitHeight + Theme.mediumSpacing
+                implicitHeight: msgDelegateCol.implicitHeight + 10
                 highlighted: listPane.selectedIds.indexOf(model.messageId) >= 0 || model.messageId === listPane.selectedMessageId
 
                 background: Rectangle {
@@ -897,24 +897,24 @@ ColumnLayout {
                         left: parent.left
                         right: parent.right
                         top: parent.top
-                        topMargin: Theme.mediumSpacing
-                        leftMargin: Theme.largeSpacing
-                        rightMargin: messageScrollBar.visible ? messageScrollBar.width + Theme.largeSpacing : Theme.largeSpacing
+                        topMargin: 10
+                        leftMargin: 12
+                        rightMargin: messageScrollBar.visible ? messageScrollBar.width + 12 : 12
                     }
-                    spacing: Theme.mediumSpacing
+                    spacing: 10
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.mediumSpacing
+                        spacing: 12
 
                         Item {
-                            Layout.preferredWidth: 36
-                            Layout.preferredHeight: 36
+                            Layout.preferredWidth: 40
+                            Layout.preferredHeight: 40
                             Layout.alignment: Qt.AlignVCenter
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: 18
+                                radius: 20
                                 visible: avatarImage.status !== Image.Ready
                                 color: listPane.avatarColor(model.senderName)
 
@@ -932,8 +932,8 @@ ColumnLayout {
                                 anchors.fill: parent
                                 asynchronous: true
                                 cache: true
-                                sourceSize.width: 72
-                                sourceSize.height: 72
+                                sourceSize.width: 80
+                                sourceSize.height: 80
                                 visible: status === Image.Ready
                                 source: model.senderEmail && model.senderEmail.length > 0
                                     ? ("image://avatar/" + encodeURIComponent(model.senderEmail))
@@ -943,24 +943,18 @@ ColumnLayout {
 
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 2
+                            spacing: 3
 
-                            // Line 1: Unread dot + Sender (bold if unread) + Right-aligned Timestamp
+                            // Line 1: Sender (bold if unread) + blue unread dot + Right-aligned Timestamp
                             RowLayout {
+                                id: line1Row
                                 Layout.fillWidth: true
-                                spacing: Theme.smallSpacing
-                                Rectangle {
-                                    visible: model.unread
-                                    width: 8
-                                    height: 8
-                                    radius: 4
-                                    Layout.alignment: Qt.AlignVCenter
-                                    color: msgDelegate.highlighted
-                                        ? Theme.highlightedTextColor
-                                        : Theme.highlightColor
-                                }
+                                spacing: 6
+
                                 Controls.Label {
-                                    Layout.fillWidth: true
+                                    id: senderLabel
+                                    Layout.fillWidth: false
+                                    Layout.maximumWidth: Math.max(40, line1Row.width - dateLabel.implicitWidth - (model.unread ? 14 : 0) - 12)
                                     text: model.senderName
                                     color: msgDelegate.highlighted ? Theme.highlightedTextColor : Theme.textColor
                                     font.bold: model.unread
@@ -968,16 +962,28 @@ ColumnLayout {
                                     maximumLineCount: 1
                                     elide: Text.ElideRight
                                 }
+                                Rectangle {
+                                    visible: model.unread
+                                    width: 7
+                                    height: 7
+                                    radius: 3.5
+                                    Layout.alignment: Qt.AlignVCenter
+                                    color: msgDelegate.highlighted
+                                        ? Theme.highlightedTextColor
+                                        : Theme.highlightColor
+                                }
+                                Item { Layout.fillWidth: true }
                                 Controls.Label {
+                                    id: dateLabel
                                     text: model.timestampText
                                     color: msgDelegate.highlighted ? Theme.highlightedTextColor : Theme.textColor
                                     font.bold: model.unread
-                                    opacity: msgDelegate.highlighted ? 0.9 : (model.unread ? 0.9 : 0.6)
+                                    opacity: msgDelegate.highlighted ? 0.9 : (model.unread ? 0.75 : 0.55)
                                     font.pointSize: Theme.smallFont.pointSize
                                 }
                             }
 
-                            // Line 2: Subject + optional thread count badge
+                            // Line 2: Subject + optional attachment icon & thread count badge
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.smallSpacing
