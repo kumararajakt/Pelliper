@@ -12,6 +12,12 @@ Item {
     signal forwardRequested()
     signal focusSearchRequested()
     signal settingsRequested()
+    signal cyclePaneFocusRequested()
+
+    Shortcut {
+        sequence: "F6"
+        onActivated: shortcutsRoot.cyclePaneFocusRequested()
+    }
 
     Shortcut {
         sequences: [StandardKey.New]

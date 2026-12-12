@@ -24,6 +24,55 @@ Controls.ApplicationWindow {
     property var attachmentsList: []
     property bool showCcBcc: false
     property bool richTextMode: false
+    property bool shrinkImages: true
+    property var spellErrors: []
+
+    function wrapSelection(prefix, suffix) {
+        const s = bodyArea.selectionStart
+        const e = bodyArea.selectionEnd
+        const txt = bodyArea.text
+        if (e > s) {
+            bodyArea.text = txt.slice(0, s) + prefix + txt.slice(s, e) + suffix + txt.slice(e)
+            bodyArea.cursorPosition = e + prefix.length + suffix.length
+        } else {
+            bodyArea.text = txt.slice(0, bodyArea.cursorPosition) + prefix + suffix + txt.slice(bodyArea.cursorPosition)
+            bodyArea.cursorPosition += prefix.length
+        }
+        bodyArea.forceActiveFocus()
+    }
+
+    function insertSignature(sigBody) {
+        if (!sigBody || sigBody.trim().length === 0) return
+        const sep = appSettings.signatureSeparator ? "\n\n-- \n" : "\n\n"
+        bodyArea.text += sep + sigBody
+    }
+
+    function performSend() {
+        draftAutoSaveTimer.stop()
+        messageController.discardDraft(composer.draftId)
+        const nowSec = Math.floor(Date.now() / 1000)
+        let sendAfter = 0
+        if (sendLaterCombo.currentIndex === 1) {
+            sendAfter = nowSec + 3600
+        } else if (sendLaterCombo.currentIndex === 2) {
+            sendAfter = nowSec + 86400
+        }
+        composer.sendRequested(
+            composer.accountId,
+            toField.text.trim(),
+            ccField.text.trim(),
+            bccField.text.trim(),
+            subjectField.text,
+            bodyArea.text,
+            composer.attachmentsList,
+            0,
+            sendAfter,
+            receiptCheck.checked,
+            pgpSignCheck.checked,
+            pgpEncryptCheck.checked
+        )
+        composer.close()
+    }
 
     signal sendRequested(var accountId, string to, string cc, string bcc, string subject, string body, var attachments, var identityId, var sendAfter, bool requestReadReceipt, bool pgpSign, bool pgpEncrypt)
 
@@ -190,7 +239,10 @@ Controls.ApplicationWindow {
         onAccepted: {
             const next = composer.attachmentsList.slice()
             for (let i = 0; i < selectedFiles.length; ++i) {
-                const path = selectedFiles[i].toString().replace("file://", "")
+                let path = decodeURIComponent(selectedFiles[i].toString().replace(/^file:\/\//, ""))
+                if (composer.shrinkImages && /\.(jpe?g|png|webp)$/i.test(path)) {
+                    path = appSettings.shrinkImageAttachment(path)
+                }
                 const name = path.split("/").pop()
                 next.push({ "filename": name, "local_path": path })
             }
@@ -300,6 +352,74 @@ Controls.ApplicationWindow {
                 Layout.fillWidth: true
                 placeholderText: qsTr("Subject")
                 onTextChanged: { composer.dirty = true; draftAutoSaveTimer.restart() }
+            }
+        }
+
+        // Formatting, Signature & Spell Check Toolbar
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            Controls.ToolButton {
+                text: "B"
+                font.bold: true
+                onClicked: composer.wrapSelection("**", "**")
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: qsTr("Bold")
+            }
+            Controls.ToolButton {
+                text: "I"
+                font.italic: true
+                onClicked: composer.wrapSelection("*", "*")
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: qsTr("Italic")
+            }
+            Controls.ToolButton {
+                text: "</>"
+                onClicked: composer.wrapSelection("`", "`")
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: qsTr("Code")
+            }
+            Controls.ToolButton {
+                text: "❝"
+                onClicked: composer.wrapSelection("\n> ", "")
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: qsTr("Quote")
+            }
+            Controls.ToolButton {
+                text: "•"
+                onClicked: composer.wrapSelection("\n- ", "")
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: qsTr("Bullet List")
+            }
+            Controls.ToolButton {
+                visible: appSettings.spellCheckEnabled
+                text: qsTr("Spellcheck")
+                onClicked: composer.spellErrors = appSettings.checkSpelling(bodyArea.text)
+            }
+            Controls.Label {
+                visible: composer.spellErrors.length > 0
+                text: qsTr("%1 misspelled: %2").arg(composer.spellErrors.length).arg(composer.spellErrors.slice(0, 4).join(", "))
+                color: Theme.negativeTextColor
+                font.pointSize: Theme.smallFont.pointSize
+                elide: Text.ElideRight
+                Layout.maximumWidth: 200
+            }
+            Item { Layout.fillWidth: true }
+            Controls.CheckBox {
+                text: qsTr("Shrink Images")
+                checked: composer.shrinkImages
+                onToggled: composer.shrinkImages = checked
+            }
+            Controls.ComboBox {
+                visible: appSettings.namedSignatures.length > 0
+                model: [qsTr("Insert Signature…")].concat(appSettings.namedSignatures.map(s => s.name))
+                currentIndex: 0
+                onActivated: (idx) => {
+                    if (idx > 0) {
+                        composer.insertSignature(appSettings.namedSignatures[idx - 1].body)
+                        currentIndex = 0
+                    }
+                }
             }
         }
 
@@ -429,30 +549,13 @@ Controls.ApplicationWindow {
                 text: sendLaterCombo.currentIndex > 0 ? qsTr("Schedule") : qsTr("Send")
                 enabled: toField.text.trim().length > 0
                 onClicked: {
-                    draftAutoSaveTimer.stop()
-                    messageController.discardDraft(composer.draftId)
-                    const nowSec = Math.floor(Date.now() / 1000)
-                    let sendAfter = 0
-                    if (sendLaterCombo.currentIndex === 1) {
-                        sendAfter = nowSec + 3600
-                    } else if (sendLaterCombo.currentIndex === 2) {
-                        sendAfter = nowSec + 86400
+                    if (appSettings.attachmentReminder
+                        && composer.attachmentsList.length === 0
+                        && /\b(attach|attached|attachment|attachments|enclosed|resume|cv|pdf)\b/i.test(bodyArea.text)) {
+                        attachmentReminderPopup.open()
+                        return
                     }
-                    composer.sendRequested(
-                        composer.accountId,
-                        toField.text.trim(),
-                        ccField.text.trim(),
-                        bccField.text.trim(),
-                        subjectField.text,
-                        bodyArea.text,
-                        composer.attachmentsList,
-                        0,
-                        sendAfter,
-                        receiptCheck.checked,
-                        pgpSignCheck.checked,
-                        pgpEncryptCheck.checked
-                    )
-                    composer.close()
+                    composer.performSend()
                 }
             }
         }
@@ -472,6 +575,46 @@ Controls.ApplicationWindow {
             }
             composer.attachmentsList = next
             composer.markDirty()
+        }
+    }
+
+    Controls.Popup {
+        id: attachmentReminderPopup
+        modal: true
+        anchors.centerIn: Controls.Overlay.overlay
+        width: 380
+        padding: Theme.largeSpacing
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: Theme.largeSpacing
+            Controls.Label {
+                text: qsTr("Did you forget an attachment?")
+                font.bold: true
+            }
+            Controls.Label {
+                Layout.fillWidth: true
+                text: qsTr("Your message mentions an attachment, but no files are attached.")
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Controls.Button {
+                    text: qsTr("Attach File…")
+                    onClicked: {
+                        attachmentReminderPopup.close()
+                        filePicker.open()
+                    }
+                }
+                Controls.Button {
+                    text: qsTr("Send Anyway")
+                    highlighted: true
+                    onClicked: {
+                        attachmentReminderPopup.close()
+                        composer.performSend()
+                    }
+                }
+            }
         }
     }
 }

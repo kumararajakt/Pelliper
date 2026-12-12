@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls as Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import com.pelliper.app
 
@@ -8,14 +9,21 @@ Controls.Dialog {
     title: qsTr("Settings")
     modal: true
     anchors.centerIn: Controls.Overlay.overlay
-    width: 680
-    height: 520
+    width: 780
+    height: 580
     padding: 0
     standardButtons: Controls.Dialog.Close
 
     property int currentSection: 0
+    property string sectionFilter: ""
+    property var storageInfo: ({})
 
-    onOpened: appSettings.refreshDefaultMailClient()
+    onOpened: {
+        appSettings.refreshDefaultMailClient()
+        storageInfo = appSettings.storageStats()
+        accountController.refreshRules()
+        accountController.refreshBlockedSenders()
+    }
 
     function sectionIconSvg(name, colorStr) {
         const c = encodeURIComponent(colorStr.toString())
@@ -29,8 +37,14 @@ Controls.Dialog {
     }
 
     readonly property var sections: [
-        { title: qsTr("General"), icon: "general" },
-        { title: qsTr("Accounts"), icon: "accounts" }
+        { title: qsTr("General"), icon: "general", keywords: "general theme font density clock tray autostart download" },
+        { title: qsTr("Accounts"), icon: "accounts", keywords: "accounts signature tls imap smtp oauth" },
+        { title: qsTr("Notifications"), icon: "general", keywords: "notifications sound badge unread" },
+        { title: qsTr("Shortcuts"), icon: "general", keywords: "shortcuts keyboard navigation" },
+        { title: qsTr("Rules"), icon: "general", keywords: "rules sieve filter block sender" },
+        { title: qsTr("Data & Storage"), icon: "general", keywords: "data storage cache database export" },
+        { title: qsTr("Network"), icon: "general", keywords: "network proxy http socks5" },
+        { title: qsTr("About"), icon: "general", keywords: "about version pelliper" }
     ]
 
     RowLayout {
@@ -52,12 +66,23 @@ Controls.Dialog {
                 }
                 spacing: Theme.smallSpacing
 
+                Controls.TextField {
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Search settings…")
+                    text: settingsDialog.sectionFilter
+                    onTextChanged: settingsDialog.sectionFilter = text
+                }
+
                 Repeater {
                     model: settingsDialog.sections
                     delegate: Controls.ItemDelegate {
                         id: navItem
                         Layout.fillWidth: true
-                        implicitHeight: 34
+                        readonly property bool matchesSearch: settingsDialog.sectionFilter.trim().length === 0
+                            || modelData.title.toLowerCase().indexOf(settingsDialog.sectionFilter.trim().toLowerCase()) >= 0
+                            || modelData.keywords.indexOf(settingsDialog.sectionFilter.trim().toLowerCase()) >= 0
+                        visible: matchesSearch
+                        implicitHeight: visible ? 34 : 0
                         highlighted: settingsDialog.currentSection === index
                         onClicked: settingsDialog.currentSection = index
 
@@ -210,6 +235,83 @@ Controls.Dialog {
                             text: qsTr("Block remote images by default")
                             checked: appSettings.blockRemoteImages
                             onToggled: appSettings.blockRemoteImages = checked
+                        }
+
+                        Controls.Label {
+                            text: qsTr("Mark as Read:")
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        }
+                        Controls.ComboBox {
+                            readonly property var delayKeys: ["immediately", "2s", "5s", "never"]
+                            model: [qsTr("Immediately"), qsTr("After 2 seconds"), qsTr("After 5 seconds"), qsTr("Never automatically")]
+                            currentIndex: Math.max(0, delayKeys.indexOf(appSettings.markReadDelay))
+                            onActivated: appSettings.markReadDelay = delayKeys[currentIndex]
+                        }
+
+                        Controls.Label {
+                            text: qsTr("Clock Format:")
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        }
+                        Controls.ComboBox {
+                            model: [qsTr("12-hour"), qsTr("24-hour")]
+                            currentIndex: appSettings.clockFormat === "24h" ? 1 : 0
+                            onActivated: appSettings.clockFormat = (currentIndex === 1 ? "24h" : "12h")
+                        }
+
+                        Controls.Label {
+                            text: qsTr("Composer:")
+                            Layout.alignment: Qt.AlignRight | Qt.AlignTop
+                        }
+                        ColumnLayout {
+                            spacing: 4
+                            Controls.CheckBox {
+                                text: qsTr("Warn if attachment may be missing")
+                                checked: appSettings.attachmentReminder
+                                onToggled: appSettings.attachmentReminder = checked
+                            }
+                            Controls.CheckBox {
+                                text: qsTr("Enable Hunspell spell check")
+                                checked: appSettings.spellCheckEnabled
+                                onToggled: appSettings.spellCheckEnabled = checked
+                            }
+                            Controls.CheckBox {
+                                text: qsTr("Prepend '-- ' before signatures")
+                                checked: appSettings.signatureSeparator
+                                onToggled: appSettings.signatureSeparator = checked
+                            }
+                        }
+
+                        Controls.Label {
+                            text: qsTr("System Tray:")
+                            Layout.alignment: Qt.AlignRight | Qt.AlignTop
+                        }
+                        ColumnLayout {
+                            spacing: 4
+                            Controls.CheckBox {
+                                text: qsTr("Close window to system tray")
+                                checked: appSettings.closeToTray
+                                onToggled: appSettings.closeToTray = checked
+                            }
+                            Controls.CheckBox {
+                                text: qsTr("Start minimized to tray")
+                                checked: appSettings.startMinimized
+                                onToggled: appSettings.startMinimized = checked
+                            }
+                            Controls.CheckBox {
+                                text: qsTr("Launch at login")
+                                checked: appSettings.launchAtLogin
+                                onToggled: appSettings.launchAtLogin = checked
+                            }
+                        }
+
+                        Controls.Label {
+                            text: qsTr("Download Folder:")
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        }
+                        Controls.TextField {
+                            Layout.fillWidth: true
+                            text: appSettings.downloadDir
+                            onEditingFinished: appSettings.downloadDir = text
                         }
 
                         Controls.Label {
@@ -447,8 +549,233 @@ Controls.Dialog {
                             }
                         }
                     }
+
+                    // Named Signatures
+                    Controls.Label {
+                        text: qsTr("Named Signatures")
+                        font.bold: true
+                        font.pixelSize: 15
+                        color: Theme.textColor
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Controls.TextField { id: newSigName; Layout.preferredWidth: 150; placeholderText: qsTr("Name (e.g. Work)") }
+                        Controls.TextField { id: newSigBody; Layout.fillWidth: true; placeholderText: qsTr("Signature text…") }
+                        Controls.Button {
+                            text: qsTr("Add")
+                            enabled: newSigName.text.trim().length > 0 || newSigBody.text.trim().length > 0
+                            onClicked: {
+                                appSettings.addNamedSignature(0, newSigName.text, newSigBody.text)
+                                newSigName.text = ""
+                                newSigBody.text = ""
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: appSettings.namedSignatures
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            Controls.Label { text: modelData.name; font.bold: true; Layout.preferredWidth: 150 }
+                            Controls.Label { text: modelData.body; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Controls.Button { text: qsTr("Remove"); onClicked: appSettings.removeNamedSignature(index) }
+                        }
+                    }
+                }
+            }
+
+            // Page 2: Notifications
+            Controls.ScrollView {
+                contentWidth: availableWidth
+                padding: Theme.largeSpacing * 1.5
+                ColumnLayout {
+                    spacing: Theme.largeSpacing
+                    Controls.Label { text: qsTr("Notifications"); font.bold: true; font.pixelSize: 18; color: Theme.textColor }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separatorColor }
+                    Controls.CheckBox {
+                        text: qsTr("Play sound for new mail notifications")
+                        checked: appSettings.notificationSound
+                        onToggled: appSettings.notificationSound = checked
+                    }
+                    Controls.CheckBox {
+                        text: qsTr("Show unread count badge on system tray icon")
+                        checked: appSettings.trayUnreadBadge
+                        onToggled: appSettings.trayUnreadBadge = checked
+                    }
+                    RowLayout {
+                        Controls.Label { text: qsTr("Notification Scope:") }
+                        Controls.ComboBox {
+                            model: [qsTr("All new messages"), qsTr("Important / Starred only")]
+                            currentIndex: appSettings.notificationScope === "important" ? 1 : 0
+                            onActivated: appSettings.notificationScope = (currentIndex === 1 ? "important" : "all")
+                        }
+                    }
+                }
+            }
+
+            // Page 3: Shortcuts
+            Controls.ScrollView {
+                contentWidth: availableWidth
+                padding: Theme.largeSpacing * 1.5
+                ColumnLayout {
+                    spacing: Theme.smallSpacing
+                    Controls.Label { text: qsTr("Keyboard Shortcuts"); font.bold: true; font.pixelSize: 18; color: Theme.textColor }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separatorColor }
+                    Repeater {
+                        model: [
+                            { key: "N / Ctrl+N", desc: qsTr("Compose new message") },
+                            { key: "R / A / F", desc: qsTr("Reply / Reply All / Forward") },
+                            { key: "E / Delete", desc: qsTr("Archive / Delete message") },
+                            { key: "S / U", desc: qsTr("Toggle Star / Toggle Read") },
+                            { key: "J / K or ↑ / ↓", desc: qsTr("Next / Previous message") },
+                            { key: "Return", desc: qsTr("Open selected message in new window") },
+                            { key: "F6", desc: qsTr("Cycle focus between Sidebar, List, and Message View") },
+                            { key: "/ or Ctrl+F", desc: qsTr("Focus search bar") }
+                        ]
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            Controls.Label { text: modelData.key; font.bold: true; Layout.preferredWidth: 160 }
+                            Controls.Label { text: modelData.desc; Layout.fillWidth: true }
+                        }
+                    }
+                }
+            }
+
+            // Page 4: Rules & Blocked Senders
+            Controls.ScrollView {
+                contentWidth: availableWidth
+                padding: Theme.largeSpacing * 1.5
+                ColumnLayout {
+                    width: availableWidth
+                    spacing: Theme.largeSpacing
+                    Controls.Label { text: qsTr("Mail Rules & Blocked Senders"); font.bold: true; font.pixelSize: 18; color: Theme.textColor }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separatorColor }
+                    Controls.Label { text: qsTr("Active Rules (%1)").arg(accountController.rules.length); font.bold: true }
+                    Repeater {
+                        model: accountController.rules
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            Controls.Label { text: modelData.name; Layout.fillWidth: true }
+                            Controls.Button { text: qsTr("Delete"); onClicked: accountController.deleteRule(modelData.id) }
+                        }
+                    }
+                    Controls.Label { text: qsTr("Import Sieve Script:"); font.bold: true }
+                    Controls.TextArea {
+                        id: sieveInput
+                        Layout.fillWidth: true
+                        implicitHeight: 80
+                        placeholderText: qsTr("if header :contains \"From\" \"news@example.com\" { fileinto \"Archive\"; }")
+                    }
+                    Controls.Button {
+                        text: qsTr("Import Sieve Rules")
+                        enabled: sieveInput.text.trim().length > 0
+                        onClicked: {
+                            accountController.importSieve(0, sieveInput.text)
+                            sieveInput.text = ""
+                        }
+                    }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separatorColor }
+                    Controls.Label { text: qsTr("Blocked Senders (%1)").arg(accountController.blockedSenders.length); font.bold: true }
+                    Repeater {
+                        model: accountController.blockedSenders
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            Controls.Label { text: modelData.email_or_domain; Layout.fillWidth: true }
+                            Controls.Button { text: qsTr("Unblock"); onClicked: accountController.unblockSender(modelData.id) }
+                        }
+                    }
+                }
+            }
+
+            // Page 5: Data & Storage
+            Controls.ScrollView {
+                contentWidth: availableWidth
+                padding: Theme.largeSpacing * 1.5
+                ColumnLayout {
+                    spacing: Theme.largeSpacing
+                    Controls.Label { text: qsTr("Data & Storage"); font.bold: true; font.pixelSize: 18; color: Theme.textColor }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separatorColor }
+                    Controls.Label { text: qsTr("Database (%1): %2 MB").arg(settingsDialog.storageInfo.dataDir || "").arg(settingsDialog.storageInfo.dbMb || "0.00") }
+                    Controls.Label { text: qsTr("Attachment Cache (%1): %2 MB").arg(settingsDialog.storageInfo.cacheDir || "").arg(settingsDialog.storageInfo.cacheMb || "0.00") }
+                    RowLayout {
+                        spacing: Theme.largeSpacing
+                        Controls.Button {
+                            text: qsTr("Export Database Snapshot…")
+                            onClicked: {
+                                dbExportDialog.currentFile = "pelliper-backup.db"
+                                dbExportDialog.open()
+                            }
+                        }
+                        Controls.Button {
+                            text: qsTr("Clear Attachment Cache")
+                            onClicked: {
+                                appSettings.deleteLocalCache()
+                                settingsDialog.storageInfo = appSettings.storageStats()
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Page 6: Network
+            Controls.ScrollView {
+                contentWidth: availableWidth
+                padding: Theme.largeSpacing * 1.5
+                ColumnLayout {
+                    spacing: Theme.largeSpacing
+                    Controls.Label { text: qsTr("Network & Proxy"); font.bold: true; font.pixelSize: 18; color: Theme.textColor }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separatorColor }
+                    Controls.CheckBox {
+                        text: qsTr("Use custom proxy")
+                        checked: appSettings.proxyEnabled
+                        onToggled: appSettings.proxyEnabled = checked
+                    }
+                    GridLayout {
+                        columns: 2
+                        columnSpacing: Theme.largeSpacing
+                        rowSpacing: Theme.smallSpacing
+                        enabled: appSettings.proxyEnabled
+                        Controls.Label { text: qsTr("Proxy Type:") }
+                        Controls.ComboBox {
+                            model: ["HTTP", "SOCKS5"]
+                            currentIndex: appSettings.proxyType === "socks5" ? 1 : 0
+                            onActivated: appSettings.proxyType = (currentIndex === 1 ? "socks5" : "http")
+                        }
+                        Controls.Label { text: qsTr("Host:") }
+                        Controls.TextField {
+                            text: appSettings.proxyHost
+                            placeholderText: "127.0.0.1"
+                            onEditingFinished: appSettings.proxyHost = text
+                        }
+                        Controls.Label { text: qsTr("Port:") }
+                        Controls.SpinBox {
+                            from: 1
+                            to: 65535
+                            value: appSettings.proxyPort
+                            onValueModified: appSettings.proxyPort = value
+                        }
+                    }
+                }
+            }
+
+            // Page 7: About
+            Controls.ScrollView {
+                contentWidth: availableWidth
+                padding: Theme.largeSpacing * 1.5
+                ColumnLayout {
+                    spacing: Theme.largeSpacing
+                    Controls.Label { text: qsTr("About Pelliper"); font.bold: true; font.pixelSize: 18; color: Theme.textColor }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separatorColor }
+                    Controls.Label { text: qsTr("Pelliper Email Client v0.1.0") }
+                    Controls.Label { text: qsTr("Independent Qt 6 / QML desktop client backed by pelliper-daemon (Rust)."); wrapMode: Text.WordWrap }
                 }
             }
         }
+    }
+
+    FileDialog {
+        id: dbExportDialog
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["SQLite Database (*.db)"]
+        onAccepted: appSettings.exportDatabaseSnapshot(selectedFile)
     }
 }

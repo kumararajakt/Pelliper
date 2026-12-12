@@ -54,6 +54,10 @@ Controls.ApplicationWindow {
         composerDialog.openCompose(messageController.accountId)
     }
 
+    function openMailto(to, subject, body) {
+        composerDialog.openEditAsNew(messageController.accountId, to || "", "", subject || "", body || "")
+    }
+
     function openViewerWindow() {
         const comp = Qt.createComponent("windows/ViewerWindow.qml")
         if (comp.status === Component.Ready) {
@@ -73,8 +77,12 @@ Controls.ApplicationWindow {
 
     onClosing: (close) => {
         saveWindowState()
-        close.accepted = false
-        root.hide()
+        if (appSettings.closeToTray) {
+            close.accepted = false
+            root.hide()
+        } else {
+            Qt.quit()
+        }
     }
 
     AppMenuBar {

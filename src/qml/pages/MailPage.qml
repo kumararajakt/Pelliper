@@ -28,6 +28,21 @@ Controls.Page {
         messageListPane.focusSearch()
     }
 
+    property int focusedPaneIndex: 1
+    Shortcut {
+        sequence: "F6"
+        onActivated: {
+            mainPage.focusedPaneIndex = (mainPage.focusedPaneIndex + 1) % 3
+            if (mainPage.focusedPaneIndex === 0 && folderSidebar.visible) {
+                folderSidebar.forceActiveFocus()
+            } else if (mainPage.focusedPaneIndex === 1) {
+                messageListPane.forceActiveFocus()
+            } else {
+                messageViewPane.forceActiveFocus()
+            }
+        }
+    }
+
     Controls.SplitView {
         anchors.fill: parent
         orientation: Qt.Horizontal
@@ -44,6 +59,8 @@ Controls.Page {
 
         FolderSidebar {
             id: folderSidebar
+            Accessible.role: Accessible.Pane
+            Accessible.name: qsTr("Folder Sidebar")
             visible: mainPage.wideScreen && !appSettings.sidebarCollapsed
             Controls.SplitView.preferredWidth: (mainPage.wideScreen && !appSettings.sidebarCollapsed) ? 230 : 0
             Controls.SplitView.minimumWidth: (mainPage.wideScreen && !appSettings.sidebarCollapsed) ? 160 : 0
@@ -58,6 +75,8 @@ Controls.Page {
 
         MessageListPane {
             id: messageListPane
+            Accessible.role: Accessible.Pane
+            Accessible.name: qsTr("Message List")
             visible: mainPage.wideScreen || !mainPage.mobileShowingMessage
             activeFolderId: mainPage.selectedFolderId
             activeFolderRole: mainPage.selectedFolderRole
@@ -74,6 +93,8 @@ Controls.Page {
 
         MessageViewPane {
             id: messageViewPane
+            Accessible.role: Accessible.Pane
+            Accessible.name: qsTr("Message View")
             visible: mainPage.wideScreen || mainPage.mobileShowingMessage
             showBackButton: !mainPage.wideScreen
             Controls.SplitView.fillWidth: true

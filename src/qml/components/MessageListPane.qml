@@ -928,6 +928,26 @@ ColumnLayout {
             id: messageList
             anchors.fill: parent
             clip: true
+            focus: true
+            Accessible.role: Accessible.List
+            Accessible.name: qsTr("Messages")
+            Keys.onUpPressed: decrementCurrentIndex()
+            Keys.onDownPressed: incrementCurrentIndex()
+            Keys.onPressed: (event) => {
+                if (event.key === Qt.Key_Home && count > 0) {
+                    currentIndex = 0
+                    event.accepted = true
+                } else if (event.key === Qt.Key_End && count > 0) {
+                    currentIndex = count - 1
+                    event.accepted = true
+                } else if (event.key === Qt.Key_PageUp && count > 0) {
+                    currentIndex = Math.max(0, currentIndex - 10)
+                    event.accepted = true
+                } else if (event.key === Qt.Key_PageDown && count > 0) {
+                    currentIndex = Math.min(count - 1, currentIndex + 10)
+                    event.accepted = true
+                }
+            }
             model: threadListModel
             section.property: appSettings.groupByDate ? "dateGroup" : ""
             section.delegate: Rectangle {

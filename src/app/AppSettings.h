@@ -4,7 +4,9 @@
 #include <QSettings>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantList>
+#include <QVariantMap>
 
 class AppSettings : public QObject
 {
@@ -24,6 +26,24 @@ class AppSettings : public QObject
     Q_PROPERTY(bool groupByDate READ groupByDate WRITE setGroupByDate NOTIFY groupByDateChanged)
     Q_PROPERTY(QVariantList savedSearches READ savedSearches NOTIFY savedSearchesChanged)
     Q_PROPERTY(QStringList hiddenFolders READ hiddenFolders NOTIFY hiddenFoldersChanged)
+    Q_PROPERTY(bool signatureSeparator READ signatureSeparator WRITE setSignatureSeparator NOTIFY signatureSeparatorChanged)
+    Q_PROPERTY(QVariantList namedSignatures READ namedSignatures NOTIFY namedSignaturesChanged)
+    Q_PROPERTY(bool attachmentReminder READ attachmentReminder WRITE setAttachmentReminder NOTIFY attachmentReminderChanged)
+    Q_PROPERTY(bool spellCheckEnabled READ spellCheckEnabled WRITE setSpellCheckEnabled NOTIFY spellCheckEnabledChanged)
+    Q_PROPERTY(QString markReadDelay READ markReadDelay WRITE setMarkReadDelay NOTIFY markReadDelayChanged)
+    Q_PROPERTY(QString clockFormat READ clockFormat WRITE setClockFormat NOTIFY clockFormatChanged)
+    Q_PROPERTY(double textScale READ textScale WRITE setTextScale NOTIFY textScaleChanged)
+    Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY closeToTrayChanged)
+    Q_PROPERTY(bool startMinimized READ startMinimized WRITE setStartMinimized NOTIFY startMinimizedChanged)
+    Q_PROPERTY(bool launchAtLogin READ launchAtLogin WRITE setLaunchAtLogin NOTIFY launchAtLoginChanged)
+    Q_PROPERTY(QString downloadDir READ downloadDir WRITE setDownloadDir NOTIFY downloadDirChanged)
+    Q_PROPERTY(bool notificationSound READ notificationSound WRITE setNotificationSound NOTIFY notificationSoundChanged)
+    Q_PROPERTY(bool trayUnreadBadge READ trayUnreadBadge WRITE setTrayUnreadBadge NOTIFY trayUnreadBadgeChanged)
+    Q_PROPERTY(QString notificationScope READ notificationScope WRITE setNotificationScope NOTIFY notificationScopeChanged)
+    Q_PROPERTY(bool proxyEnabled READ proxyEnabled WRITE setProxyEnabled NOTIFY proxyChanged)
+    Q_PROPERTY(QString proxyType READ proxyType WRITE setProxyType NOTIFY proxyChanged)
+    Q_PROPERTY(QString proxyHost READ proxyHost WRITE setProxyHost NOTIFY proxyChanged)
+    Q_PROPERTY(int proxyPort READ proxyPort WRITE setProxyPort NOTIFY proxyChanged)
 
 public:
     explicit AppSettings(QObject *parent = nullptr);
@@ -72,6 +92,55 @@ public:
     Q_INVOKABLE bool isFolderHidden(const QString &fullPath) const;
     Q_INVOKABLE void toggleFolderHidden(const QString &fullPath);
 
+    bool signatureSeparator() const;
+    void setSignatureSeparator(bool sep);
+    QVariantList namedSignatures() const;
+    Q_INVOKABLE void addNamedSignature(qint64 accountId, const QString &name, const QString &body);
+    Q_INVOKABLE void removeNamedSignature(int index);
+
+    bool attachmentReminder() const;
+    void setAttachmentReminder(bool enabled);
+    bool spellCheckEnabled() const;
+    void setSpellCheckEnabled(bool enabled);
+    Q_INVOKABLE QStringList checkSpelling(const QString &text) const;
+    Q_INVOKABLE QString shrinkImageAttachment(const QString &localPath, int maxDim = 1600) const;
+
+    QString markReadDelay() const;
+    void setMarkReadDelay(const QString &delay);
+    QString clockFormat() const;
+    void setClockFormat(const QString &fmt);
+    double textScale() const;
+    void setTextScale(double scale);
+    bool closeToTray() const;
+    void setCloseToTray(bool close);
+    bool startMinimized() const;
+    void setStartMinimized(bool minimized);
+    bool launchAtLogin() const;
+    void setLaunchAtLogin(bool launch);
+    QString downloadDir() const;
+    void setDownloadDir(const QString &dir);
+
+    bool notificationSound() const;
+    void setNotificationSound(bool sound);
+    bool trayUnreadBadge() const;
+    void setTrayUnreadBadge(bool badge);
+    QString notificationScope() const;
+    void setNotificationScope(const QString &scope);
+
+    bool proxyEnabled() const;
+    void setProxyEnabled(bool enabled);
+    QString proxyType() const;
+    void setProxyType(const QString &type);
+    QString proxyHost() const;
+    void setProxyHost(const QString &host);
+    int proxyPort() const;
+    void setProxyPort(int port);
+    void applyNetworkProxy() const;
+
+    Q_INVOKABLE QVariantMap storageStats() const;
+    Q_INVOKABLE bool exportDatabaseSnapshot(const QUrl &destUrl) const;
+    Q_INVOKABLE void deleteLocalCache() const;
+
 Q_SIGNALS:
     void folderModeChanged();
     void showBodyPreviewChanged();
@@ -86,6 +155,21 @@ Q_SIGNALS:
     void groupByDateChanged();
     void savedSearchesChanged();
     void hiddenFoldersChanged();
+    void signatureSeparatorChanged();
+    void namedSignaturesChanged();
+    void attachmentReminderChanged();
+    void spellCheckEnabledChanged();
+    void markReadDelayChanged();
+    void clockFormatChanged();
+    void textScaleChanged();
+    void closeToTrayChanged();
+    void startMinimizedChanged();
+    void launchAtLoginChanged();
+    void downloadDirChanged();
+    void notificationSoundChanged();
+    void trayUnreadBadgeChanged();
+    void notificationScopeChanged();
+    void proxyChanged();
 
 private:
     QSettings m_settings;

@@ -1,10 +1,13 @@
 #include <QApplication>
 #include <QIcon>
 #include <QMenu>
+#include <QPainter>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QSystemTrayIcon>
+#include <QUrl>
+#include <QUrlQuery>
 #include <QWindow>
 
 #ifdef PELLIPER_USE_KDE
@@ -58,11 +61,22 @@ int main(int argc, char *argv[])
     KDBusService dbusService(KDBusService::Unique);
 #else
     const QString singleInstanceKey = QStringLiteral("com.pelliper.Pelliper.instance");
+    QString startupMailto;
+    for (int i = 1; i < argc; ++i) {
+        const QString arg = QString::fromLocal8Bit(argv[i]);
+        if (arg.startsWith(QStringLiteral("mailto:"), Qt::CaseInsensitive)) {
+            startupMailto = arg;
+            break;
+        }
+    }
     {
         QLocalSocket probe;
         probe.connectToServer(singleInstanceKey);
         if (probe.waitForConnected(200)) {
-            probe.write("activate\n");
+            const QByteArray msg = startupMailto.isEmpty()
+                ? QByteArrayLiteral("activate\n")
+                : (startupMailto.toUtf8() + '\n');
+            probe.write(msg);
             probe.waitForBytesWritten(200);
             return 0;
         }
@@ -123,6 +137,40 @@ int main(int argc, char *argv[])
 
     engine.loadFromModule(QStringLiteral("com.pelliper.app"), QStringLiteral("Main"));
 
+    auto handleMailtoUrl = [&engine](const QString &raw) {
+        if (!raw.startsWith(QStringLiteral("mailto:"), Qt::CaseInsensitive)) {
+            return;
+        }
+        const QUrl url(raw);
+        const QUrlQuery q(url);
+        const QString to = url.path();
+        const QString subject = q.queryItemValue(QStringLiteral("subject"));
+        const QString body = q.queryItemValue(QStringLiteral("body"));
+        const auto objs = engine.rootObjects();
+        if (!objs.isEmpty()) {
+            QMetaObject::invokeMethod(objs.first(), "openMailto",
+                                      Q_ARG(QVariant, to),
+                                      Q_ARG(QVariant, subject),
+                                      Q_ARG(QVariant, body));
+        }
+    };
+
+    if (appSettings.startMinimized()) {
+        const auto objs = engine.rootObjects();
+        if (!objs.isEmpty()) {
+            if (auto *win = qobject_cast<QWindow *>(objs.first())) {
+                win->hide();
+            }
+        }
+    }
+#ifndef PELLIPER_USE_KDE
+    if (!startupMailto.isEmpty()) {
+        QMetaObject::invokeMethod(&app, [handleMailtoUrl, startupMailto]() {
+            handleMailtoUrl(startupMailto);
+        }, Qt::QueuedConnection);
+    }
+#endif
+
     auto showMainWindow = [&engine]() {
         const auto objs = engine.rootObjects();
         if (!objs.isEmpty()) {
@@ -140,9 +188,16 @@ int main(int argc, char *argv[])
         showMainWindow();
     });
 #else
-    QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&instanceServer, showMainWindow]() {
+    QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&instanceServer, showMainWindow, handleMailtoUrl]() {
         while (auto *sock = instanceServer.nextPendingConnection()) {
-            sock->deleteLater();
+            QObject::connect(sock, &QLocalSocket::readyRead, sock, [sock, showMainWindow, handleMailtoUrl]() {
+                const QString line = QString::fromUtf8(sock->readAll()).trimmed();
+                showMainWindow();
+                if (line.startsWith(QStringLiteral("mailto:"), Qt::CaseInsensitive)) {
+                    handleMailtoUrl(line);
+                }
+            });
+            QObject::connect(sock, &QLocalSocket::disconnected, sock, &QObject::deleteLater);
         }
         showMainWindow();
     });
@@ -180,22 +235,50 @@ int main(int argc, char *argv[])
         tray->setContextMenu(trayMenu);
         tray->show();
 
-        QObject::connect(&daemonClient, &DaemonClient::notificationReceived, tray, [tray, &folderModel](const QString &method, const QJsonObject &) {
-            if (method == QStringLiteral("folder.updated")) {
-                int totalUnread = 0;
-                for (int i = 0; i < folderModel.rowCount(); ++i) {
-                    const QModelIndex idx = folderModel.index(i);
-                    if (folderModel.data(idx, FolderModel::IsUnifiedRole).toBool()
-                        && folderModel.data(idx, FolderModel::RoleTypeRole).toString() == QStringLiteral("inbox")) {
-                        totalUnread = folderModel.data(idx, FolderModel::UnreadCountRole).toInt();
-                        break;
-                    }
+        auto updateTrayBadge = [tray, trayIcon, &folderModel, &appSettings]() {
+            int totalUnread = 0;
+            for (int i = 0; i < folderModel.rowCount(); ++i) {
+                const QModelIndex idx = folderModel.index(i);
+                if (folderModel.data(idx, FolderModel::IsUnifiedRole).toBool()
+                    && folderModel.data(idx, FolderModel::RoleTypeRole).toString() == QStringLiteral("inbox")) {
+                    totalUnread = folderModel.data(idx, FolderModel::UnreadCountRole).toInt();
+                    break;
                 }
-                tray->setToolTip(totalUnread > 0
-                                     ? QStringLiteral("Pelliper (%1 unread)").arg(totalUnread)
-                                     : QStringLiteral("Pelliper"));
+            }
+            tray->setToolTip(totalUnread > 0
+                                 ? QStringLiteral("Pelliper (%1 unread)").arg(totalUnread)
+                                 : QStringLiteral("Pelliper"));
+            if (!appSettings.trayUnreadBadge() || totalUnread <= 0) {
+                tray->setIcon(trayIcon);
+                return;
+            }
+            QPixmap pm = trayIcon.pixmap(64, 64);
+            if (pm.isNull()) {
+                pm = QPixmap(64, 64);
+                pm.fill(Qt::transparent);
+            }
+            QPainter p(&pm);
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setBrush(QColor(QStringLiteral("#dc2626")));
+            p.setPen(Qt::NoPen);
+            p.drawEllipse(28, 28, 34, 34);
+            p.setPen(Qt::white);
+            QFont f = p.font();
+            f.setBold(true);
+            f.setPixelSize(totalUnread > 99 ? 16 : 20);
+            p.setFont(f);
+            const QString txt = totalUnread > 99 ? QStringLiteral("99+") : QString::number(totalUnread);
+            p.drawText(QRect(28, 28, 34, 34), Qt::AlignCenter, txt);
+            p.end();
+            tray->setIcon(QIcon(pm));
+        };
+
+        QObject::connect(&daemonClient, &DaemonClient::notificationReceived, tray, [updateTrayBadge](const QString &method, const QJsonObject &) {
+            if (method == QStringLiteral("folder.updated")) {
+                updateTrayBadge();
             }
         });
+        QObject::connect(&appSettings, &AppSettings::trayUnreadBadgeChanged, tray, updateTrayBadge);
     }
 
     return app.exec();
