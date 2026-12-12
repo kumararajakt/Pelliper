@@ -18,6 +18,7 @@ Controls.Page {
     signal replyRequested()
     signal replyAllRequested()
     signal forwardRequested()
+    signal editAsNewRequested()
     signal composeToRequested(string address)
 
     title: qsTr("Inbox")
@@ -78,6 +79,7 @@ Controls.Page {
             onReplyRequested: mainPage.replyRequested()
             onReplyAllRequested: mainPage.replyAllRequested()
             onForwardRequested: mainPage.forwardRequested()
+            onEditAsNewRequested: mainPage.editAsNewRequested()
             onComposeToRequested: (address) => mainPage.composeToRequested(address)
             onSearchAddressRequested: (address) => messageListPane.searchFor(address)
         }

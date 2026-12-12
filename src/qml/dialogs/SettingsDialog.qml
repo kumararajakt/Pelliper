@@ -172,6 +172,16 @@ Controls.Dialog {
                         }
 
                         Controls.Label {
+                            text: qsTr("Privacy:")
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        }
+                        Controls.CheckBox {
+                            text: qsTr("Block remote images by default")
+                            checked: appSettings.blockRemoteImages
+                            onToggled: appSettings.blockRemoteImages = checked
+                        }
+
+                        Controls.Label {
                             text: qsTr("Default Email App:")
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                         }

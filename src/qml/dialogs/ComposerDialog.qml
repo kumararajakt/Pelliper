@@ -22,7 +22,7 @@ Controls.Dialog {
     property bool showCcBcc: false
     property bool richTextMode: false
 
-    signal sendRequested(var accountId, string to, string cc, string bcc, string subject, string body, var attachments, var identityId, var sendAfter, bool requestReadReceipt)
+    signal sendRequested(var accountId, string to, string cc, string bcc, string subject, string body, var attachments, var identityId, var sendAfter, bool requestReadReceipt, bool pgpSign, bool pgpEncrypt)
 
     function defaultAccountId(accId) {
         if (accId > 0) return accId
@@ -159,6 +159,24 @@ Controls.Dialog {
             + "To: " + toStr + "\n\n"
             + origBody
         attachmentsList = origAttachments || []
+        open()
+        toField.forceActiveFocus()
+    }
+
+    function openEditAsNew(accId, toStr, ccStr, subj, origBody) {
+        accountId = defaultAccountId(accId)
+        syncFromCombo()
+        draftId = 0
+        dirty = false
+        draftStatusText = ""
+        title = qsTr("Edit as New")
+        toField.text = toStr || ""
+        ccField.text = ccStr || ""
+        bccField.text = ""
+        showCcBcc = (ccStr || "").length > 0
+        subjectField.text = subj || ""
+        bodyArea.text = origBody || ""
+        attachmentsList = []
         open()
         toField.forceActiveFocus()
     }
@@ -382,6 +400,16 @@ Controls.Dialog {
                 }
             }
             Controls.CheckBox {
+                id: pgpSignCheck
+                text: qsTr("PGP Sign")
+                checked: false
+            }
+            Controls.CheckBox {
+                id: pgpEncryptCheck
+                text: qsTr("PGP Encrypt")
+                checked: false
+            }
+            Controls.CheckBox {
                 id: receiptCheck
                 text: qsTr("Read Receipt")
                 checked: false
@@ -416,7 +444,9 @@ Controls.Dialog {
                         composer.attachmentsList,
                         0,
                         sendAfter,
-                        receiptCheck.checked
+                        receiptCheck.checked,
+                        pgpSignCheck.checked,
+                        pgpEncryptCheck.checked
                     )
                     composer.close()
                 }

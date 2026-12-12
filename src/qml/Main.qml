@@ -83,10 +83,10 @@ Controls.ApplicationWindow {
 
     ComposerDialog {
         id: composerDialog
-        onSendRequested: (accountId, to, cc, bcc, subject, body, attachments, identityId, sendAfter, requestReadReceipt) => {
+        onSendRequested: (accountId, to, cc, bcc, subject, body, attachments, identityId, sendAfter, requestReadReceipt, pgpSign, pgpEncrypt) => {
             const delay = sendAfter > 0 ? 0 : appSettings.undoSendSecs
             if (delay <= 0) {
-                messageController.sendMessage(accountId, to, cc, bcc, subject, body, attachments, identityId, sendAfter, requestReadReceipt)
+                messageController.sendMessage(accountId, to, cc, bcc, subject, body, attachments, identityId, sendAfter, requestReadReceipt, pgpSign, pgpEncrypt)
                 return
             }
             undoSendTimer.pendingPayload = {
@@ -99,7 +99,9 @@ Controls.ApplicationWindow {
                 "attachments": attachments,
                 "identityId": identityId,
                 "sendAfter": sendAfter,
-                "requestReadReceipt": requestReadReceipt
+                "requestReadReceipt": requestReadReceipt,
+                "pgpSign": pgpSign,
+                "pgpEncrypt": pgpEncrypt
             }
             undoSendTimer.interval = delay * 1000
             undoSendTimer.restart()
@@ -124,7 +126,7 @@ Controls.ApplicationWindow {
             if (pendingPayload) {
                 const p = pendingPayload
                 pendingPayload = null
-                messageController.sendMessage(p.accountId, p.to, p.cc, p.bcc, p.subject, p.body, p.attachments, p.identityId || 0, p.sendAfter || 0, !!p.requestReadReceipt)
+                messageController.sendMessage(p.accountId, p.to, p.cc, p.bcc, p.subject, p.body, p.attachments, p.identityId || 0, p.sendAfter || 0, !!p.requestReadReceipt, !!p.pgpSign, !!p.pgpEncrypt)
             }
         }
     }
@@ -154,6 +156,15 @@ Controls.ApplicationWindow {
         function onReminderTriggered(messageId, subject, kind) {
             const label = kind === "snooze" ? qsTr("Snoozed message returned: %1") : qsTr("Reply reminder: %1")
             root.showPassiveNotification(label.arg(subject), "long")
+        }
+        function onPgpDecrypted(verified, plaintext, details, error) {
+            if (error && error.length > 0) {
+                root.showPassiveNotification(qsTr("PGP error: %1").arg(error), "long")
+            } else if (verified) {
+                root.showPassiveNotification(qsTr("PGP signature verified"), "short")
+            } else {
+                root.showPassiveNotification(qsTr("PGP message decrypted"), "short")
+            }
         }
         function onAttachmentSaved(path) {
             root.showPassiveNotification(qsTr("Saved attachment to %1").arg(path), "short")
@@ -298,6 +309,13 @@ Controls.ApplicationWindow {
                 messageController.dateText,
                 messageController.textPlain,
                 messageController.attachments
+            )
+            onEditAsNewRequested: composerDialog.openEditAsNew(
+                messageController.accountId,
+                messageController.toText,
+                messageController.ccText,
+                messageController.subject,
+                messageController.textPlain
             )
             onComposeToRequested: (address) => composerDialog.openCompose(messageController.accountId, address)
         }

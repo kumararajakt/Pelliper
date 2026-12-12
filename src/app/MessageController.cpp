@@ -1,12 +1,15 @@
 #include "MessageController.h"
 #include "../ipc/DaemonClient.h"
 
+#include <QClipboard>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
 #include <QJsonDocument>
 #include <QPdfWriter>
+#include <QStandardPaths>
 #include <QTextDocument>
 
 MessageController::MessageController(DaemonClient *client, QObject *parent)
@@ -98,7 +101,9 @@ void MessageController::sendMessage(qint64 accountId,
                                     const QVariantList &attachments,
                                     qint64 identityId,
                                     qint64 sendAfter,
-                                    bool requestReadReceipt)
+                                    bool requestReadReceipt,
+                                    bool pgpSign,
+                                    bool pgpEncrypt)
 {
     QJsonObject params;
     params.insert(QStringLiteral("account_id"), accountId);
@@ -116,6 +121,12 @@ void MessageController::sendMessage(qint64 accountId,
     }
     if (requestReadReceipt) {
         params.insert(QStringLiteral("request_read_receipt"), true);
+    }
+    if (pgpSign) {
+        params.insert(QStringLiteral("pgp_sign"), true);
+    }
+    if (pgpEncrypt) {
+        params.insert(QStringLiteral("pgp_encrypt"), true);
     }
     m_client->sendRequest(QStringLiteral("message.send"), params);
 }
@@ -158,6 +169,62 @@ void MessageController::unsubscribeMessage(qint64 messageId)
     QJsonObject params;
     params.insert(QStringLiteral("message_id"), messageId);
     m_unsubReqId = m_client->sendRequest(QStringLiteral("message.unsubscribe"), params);
+}
+
+void MessageController::moveMessage(qint64 messageId, qint64 targetFolderId)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("message_id"), messageId);
+    params.insert(QStringLiteral("target_folder_id"), targetFolderId);
+    m_client->sendRequest(QStringLiteral("message.move"), params);
+    Q_EMIT messageRemoved(messageId);
+}
+
+void MessageController::deleteMessagePermanently(qint64 messageId)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("message_id"), messageId);
+    m_client->sendRequest(QStringLiteral("message.delete_permanently"), params);
+    Q_EMIT messageRemoved(messageId);
+}
+
+void MessageController::decryptPgpMessage(qint64 messageId)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("message_id"), messageId);
+    m_pgpReqId = m_client->sendRequest(QStringLiteral("pgp.decrypt_message"), params);
+}
+
+void MessageController::prepareAttachmentPreview(qint64 attachmentId)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("attachment_id"), attachmentId);
+    const int reqId = m_client->sendRequest(QStringLiteral("attachment.get"), params);
+    if (reqId > 0) {
+        m_pendingPreviewIds.insert(reqId, attachmentId);
+    }
+}
+
+void MessageController::copyToClipboard(const QString &text)
+{
+    if (QClipboard *cb = QGuiApplication::clipboard()) {
+        cb->setText(text);
+    }
+}
+
+void MessageController::openInBrowser()
+{
+    const QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    const QString path = QDir(tmpDir).filePath(QStringLiteral("pelliper-msg-%1.html").arg(m_messageId));
+    QFile f(path);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        const QString content = !m_rawTextHtml.isEmpty()
+            ? m_rawTextHtml
+            : QStringLiteral("<html><body><pre>%1</pre></body></html>").arg(m_textPlain.toHtmlEscaped());
+        f.write(content.toUtf8());
+        f.close();
+        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    }
 }
 
 void MessageController::openAttachment(qint64 attachmentId)
@@ -302,6 +369,35 @@ void MessageController::suggestContacts(const QString &query)
 
 void MessageController::onResponse(int id, const QJsonObject &result, const QJsonObject &error)
 {
+    if (id == m_pgpReqId) {
+        m_pgpReqId = -1;
+        if (!error.isEmpty()) {
+            Q_EMIT pgpDecrypted(false, QString(), QString(), error.value(QStringLiteral("message")).toString());
+        } else {
+            const QString pt = result.value(QStringLiteral("plaintext")).toString();
+            const bool verified = result.value(QStringLiteral("verified")).toBool();
+            const QString details = result.value(QStringLiteral("details")).toString();
+            if (!pt.isEmpty()) {
+                m_textPlain = pt;
+                Q_EMIT messageChanged();
+            }
+            Q_EMIT pgpDecrypted(verified, pt, details, QString());
+        }
+        return;
+    }
+    if (m_pendingPreviewIds.contains(id)) {
+        const qint64 attId = m_pendingPreviewIds.take(id);
+        if (!error.isEmpty()) {
+            Q_EMIT attachmentError(error.value(QStringLiteral("message")).toString());
+        } else {
+            Q_EMIT attachmentPreviewReady(
+                attId,
+                result.value(QStringLiteral("filename")).toString(),
+                result.value(QStringLiteral("mime_type")).toString(),
+                result.value(QStringLiteral("local_path")).toString());
+        }
+        return;
+    }
     if (id == m_unsubReqId) {
         m_unsubReqId = -1;
         if (!error.isEmpty()) {
@@ -418,6 +514,19 @@ void MessageController::onResponse(int id, const QJsonObject &result, const QJso
     m_listUnsubscribePost = m.value(QStringLiteral("list_unsubscribe_post")).toBool();
     m_snoozedUntil = m.value(QStringLiteral("snoozed_until")).toInteger();
     m_replyReminderAt = m.value(QStringLiteral("reply_reminder_at")).toInteger();
+    m_otpCode = m.value(QStringLiteral("otp_code")).toString();
+    m_dkimStatus.clear();
+    m_dmarcStatus.clear();
+    m_spfStatus.clear();
+    m_bimiVerified = false;
+    const QString authJson = m.value(QStringLiteral("auth_results_json")).toString();
+    if (!authJson.isEmpty()) {
+        const QJsonObject authObj = QJsonDocument::fromJson(authJson.toUtf8()).object();
+        m_dkimStatus = authObj.value(QStringLiteral("dkim")).toString();
+        m_dmarcStatus = authObj.value(QStringLiteral("dmarc")).toString();
+        m_spfStatus = authObj.value(QStringLiteral("spf")).toString();
+        m_bimiVerified = authObj.value(QStringLiteral("bimi")).toBool();
+    }
 
     m_attachments.clear();
     m_inlineCidPaths.clear();

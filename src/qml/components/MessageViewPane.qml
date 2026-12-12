@@ -11,11 +11,45 @@ Item {
     property bool preferPlainText: false
     property double pendingSaveAttId: 0
     property bool headerDetailsExpanded: false
+    property bool allowRemoteImagesForMessage: false
+    property bool senderTrustedForImages: false
+    property bool showOriginalColors: false
+    property string previewAttachmentTitle: ""
+    property string previewAttachmentMime: ""
+    property string previewAttachmentPath: ""
+    readonly property bool effectiveAllowRemoteImages: !appSettings.blockRemoteImages || allowRemoteImagesForMessage || senderTrustedForImages
+
+    onEffectiveAllowRemoteImagesChanged: {
+        if (bodyLoader.item && bodyLoader.item.hasOwnProperty("allowRemoteImages")) {
+            bodyLoader.item.allowRemoteImages = viewPane.effectiveAllowRemoteImages
+        }
+    }
+    onShowOriginalColorsChanged: {
+        if (bodyLoader.item && bodyLoader.item.hasOwnProperty("forceOriginalColors")) {
+            bodyLoader.item.forceOriginalColors = viewPane.showOriginalColors
+        }
+    }
 
     Connections {
         target: messageController
         function onMessageChanged() {
             viewPane.headerDetailsExpanded = false
+            viewPane.allowRemoteImagesForMessage = false
+            viewPane.showOriginalColors = false
+            viewPane.senderTrustedForImages = appSettings.isSenderTrustedForImages(messageController.senderAddress)
+        }
+        function onAttachmentPreviewReady(attId, filename, mimeType, localPath) {
+            viewPane.previewAttachmentTitle = filename
+            viewPane.previewAttachmentMime = mimeType
+            viewPane.previewAttachmentPath = localPath
+            attachmentPreviewPopup.open()
+        }
+    }
+
+    Connections {
+        target: appSettings
+        function onTrustedImageSendersChanged() {
+            viewPane.senderTrustedForImages = appSettings.isSenderTrustedForImages(messageController.senderAddress)
         }
     }
 
@@ -23,6 +57,7 @@ Item {
     signal replyRequested()
     signal replyAllRequested()
     signal forwardRequested()
+    signal editAsNewRequested()
     signal composeToRequested(string address)
     signal searchAddressRequested(string address)
 
@@ -386,14 +421,64 @@ Item {
                                 onTriggered: viewPane.preferPlainText = !viewPane.preferPlainText
                             }
                             Controls.MenuItem {
+                                visible: bodyLoader.useWebEngine && Theme.backgroundColor.hslLightness < 0.5
+                                text: viewPane.showOriginalColors ? qsTr("Use Dark Mode") : qsTr("Show Original Colors")
+                                onTriggered: viewPane.showOriginalColors = !viewPane.showOriginalColors
+                            }
+                            Controls.MenuItem {
+                                visible: messageController.textPlain.indexOf("-----BEGIN PGP") >= 0
+                                text: qsTr("Decrypt / Verify PGP")
+                                onTriggered: messageController.decryptPgpMessage(messageController.messageId)
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Edit as New…")
+                                onTriggered: viewPane.editAsNewRequested()
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Move to…")
+                                onTriggered: moveFolderPopup.open()
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Delete Permanently…")
+                                onTriggered: deletePermConfirmPopup.open()
+                            }
+                            Controls.MenuItem {
                                 text: qsTr("View Source / Headers (.eml)…")
                                 onTriggered: messageController.fetchRawSource(messageController.messageId)
+                            }
+                            Controls.MenuItem {
+                                visible: messageController.textHtml.length > 0
+                                text: qsTr("Show HTML Source…")
+                                onTriggered: {
+                                    rawSourceArea.text = messageController.textHtml
+                                    rawSourceDialog.open()
+                                }
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Open in Browser")
+                                onTriggered: messageController.openInBrowser()
                             }
                             Controls.MenuItem {
                                 text: qsTr("Export as PDF…")
                                 onTriggered: {
                                     exportPdfDialog.currentFile = "message.pdf"
                                     exportPdfDialog.open()
+                                }
+                            }
+                            Controls.MenuItem {
+                                visible: messageController.senderAddress.length > 0
+                                text: qsTr("Create Rule: Archive from Sender")
+                                onTriggered: {
+                                    const conds = JSON.stringify([{ field: "from", op: "contains", value: messageController.senderAddress }])
+                                    const acts = JSON.stringify([{ type: "archive", value: "" }])
+                                    accountController.addRule(
+                                        messageController.accountId,
+                                        qsTr("Archive %1").arg(messageController.senderAddress),
+                                        "all",
+                                        conds,
+                                        acts,
+                                        true
+                                    )
                                 }
                             }
                             Controls.MenuSeparator {}
@@ -619,6 +704,30 @@ Item {
                             }
                         }
 
+                        Rectangle {
+                            visible: messageController.dkimStatus === "pass" && messageController.dmarcStatus === "pass"
+                            radius: 4
+                            color: Qt.rgba(0.18, 0.65, 0.35, 0.18)
+                            border.width: 1
+                            border.color: Qt.rgba(0.18, 0.65, 0.35, 0.45)
+                            implicitWidth: authBadgeLbl.implicitWidth + 12
+                            implicitHeight: authBadgeLbl.implicitHeight + 4
+                            Controls.ToolTip.visible: authHover.hovered
+                            Controls.ToolTip.text: qsTr("DKIM: %1 | DMARC: %2 | SPF: %3")
+                                .arg(messageController.dkimStatus || "-")
+                                .arg(messageController.dmarcStatus || "-")
+                                .arg(messageController.spfStatus || "-")
+                            HoverHandler { id: authHover }
+                            Controls.Label {
+                                id: authBadgeLbl
+                                anchors.centerIn: parent
+                                text: messageController.bimiVerified ? qsTr("✓ BIMI Verified") : qsTr("✓ Verified")
+                                font.pointSize: Theme.smallFont.pointSize
+                                font.bold: true
+                                color: Theme.positiveTextColor
+                            }
+                        }
+
                         Controls.Label {
                             text: messageController.dateText
                             color: Theme.disabledTextColor
@@ -707,6 +816,124 @@ Item {
                     Controls.Button {
                         text: qsTr("Ignore")
                         onClicked: messageController.sendReadReceipt(messageController.messageId, false)
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: bodyLoader.useWebEngine && bodyLoader.item && bodyLoader.item.hasRemoteImages && !viewPane.effectiveAllowRemoteImages
+                Layout.fillWidth: true
+                radius: 6
+                color: Theme.alternateBackgroundColor
+                border.width: 1
+                border.color: Theme.separatorColor
+                implicitHeight: imgBlockRow.implicitHeight + Theme.smallSpacing * 2
+
+                RowLayout {
+                    id: imgBlockRow
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        leftMargin: Theme.largeSpacing
+                        rightMargin: Theme.largeSpacing
+                    }
+                    spacing: Theme.smallSpacing
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Remote images are blocked to protect your privacy.")
+                        elide: Text.ElideRight
+                        color: Theme.textColor
+                    }
+                    Controls.Button {
+                        text: qsTr("Load Images")
+                        highlighted: true
+                        onClicked: viewPane.allowRemoteImagesForMessage = true
+                    }
+                    Controls.Button {
+                        visible: messageController.senderAddress.length > 0
+                        text: qsTr("Always Load from Sender")
+                        onClicked: appSettings.trustSenderForImages(messageController.senderAddress)
+                    }
+                }
+            }
+
+            // Verification Code (OTP / 2FA) Banner
+            Rectangle {
+                visible: messageController.otpCode.length > 0
+                Layout.fillWidth: true
+                radius: 6
+                color: Qt.rgba(Theme.highlightColor.r, Theme.highlightColor.g, Theme.highlightColor.b, 0.12)
+                border.width: 1
+                border.color: Theme.highlightColor
+                implicitHeight: otpRow.implicitHeight + Theme.smallSpacing * 2
+
+                RowLayout {
+                    id: otpRow
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        leftMargin: Theme.largeSpacing
+                        rightMargin: Theme.largeSpacing
+                    }
+                    spacing: Theme.smallSpacing
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Verification code: %1").arg(messageController.otpCode)
+                        font.bold: true
+                        color: Theme.textColor
+                    }
+                    Controls.Button {
+                        text: qsTr("Copy Code")
+                        highlighted: true
+                        onClicked: messageController.copyToClipboard(messageController.otpCode)
+                    }
+                }
+            }
+
+            // Reply-Reminder & Snooze Status Banner
+            Rectangle {
+                visible: messageController.replyReminderAt > 0 || messageController.snoozedUntil > 0
+                Layout.fillWidth: true
+                radius: 6
+                color: Theme.alternateBackgroundColor
+                border.width: 1
+                border.color: Theme.separatorColor
+                implicitHeight: reminderRow.implicitHeight + Theme.smallSpacing * 2
+
+                RowLayout {
+                    id: reminderRow
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        leftMargin: Theme.largeSpacing
+                        rightMargin: Theme.largeSpacing
+                    }
+                    spacing: Theme.smallSpacing
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        text: {
+                            if (messageController.replyReminderAt > 0) {
+                                return qsTr("Reply reminder scheduled for %1")
+                                    .arg(new Date(messageController.replyReminderAt * 1000).toLocaleString())
+                            }
+                            if (messageController.snoozedUntil > 0) {
+                                return qsTr("Snoozed until %1")
+                                    .arg(new Date(messageController.snoozedUntil * 1000).toLocaleString())
+                            }
+                            return ""
+                        }
+                        color: Theme.textColor
+                    }
+                    Controls.Button {
+                        visible: messageController.replyReminderAt > 0
+                        text: qsTr("Clear Reminder")
+                        onClicked: messageController.setReplyReminder(messageController.messageId, 0)
                     }
                 }
             }
@@ -880,6 +1107,11 @@ Item {
 
                         Controls.Menu {
                             id: attMenu
+                            Controls.MenuItem {
+                                visible: (modelData.mime_type || "").startsWith("image/") || (modelData.mime_type || "") === "application/pdf"
+                                text: qsTr("Preview")
+                                onTriggered: messageController.prepareAttachmentPreview(modelData.id)
+                            }
                             Controls.MenuItem {
                                 text: qsTr("Open")
                                 icon.name: "document-open"
@@ -1173,6 +1405,12 @@ Item {
             onLoaded: syncBody()
             function syncBody() {
                 if (!item) return
+                if (item.hasOwnProperty("allowRemoteImages")) {
+                    item.allowRemoteImages = viewPane.effectiveAllowRemoteImages
+                }
+                if (item.hasOwnProperty("forceOriginalColors")) {
+                    item.forceOriginalColors = viewPane.showOriginalColors
+                }
                 item.richText = !viewPane.preferPlainText && messageController.textHtml.length > 0
                 if (!messageController.bodySynced && messageController.textPlain.length === 0 && messageController.textHtml.length === 0) {
                     item.htmlContent = qsTr("Loading message body…")
@@ -1199,5 +1437,145 @@ Item {
         width: parent.width - Theme.largeSpacing * 2
         text: qsTr("Select a conversation to read")
         iconName: "mail-read"
+    }
+
+    Controls.Popup {
+        id: attachmentPreviewPopup
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(viewPane.width - 40, 760)
+        height: Math.min(viewPane.height - 40, 620)
+        padding: Theme.largeSpacing
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: Theme.smallSpacing
+
+            RowLayout {
+                Layout.fillWidth: true
+                Controls.Label {
+                    Layout.fillWidth: true
+                    text: viewPane.previewAttachmentTitle
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+                Controls.Button {
+                    text: qsTr("Open Externally")
+                    onClicked: {
+                        if (viewPane.previewAttachmentPath.length > 0) {
+                            Qt.openUrlExternally("file://" + viewPane.previewAttachmentPath)
+                        }
+                    }
+                }
+                Controls.Button {
+                    text: qsTr("Close")
+                    onClicked: attachmentPreviewPopup.close()
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                color: Theme.alternateBackgroundColor
+                border.width: 1
+                border.color: Theme.separatorColor
+                clip: true
+
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    visible: viewPane.previewAttachmentMime.startsWith("image/")
+                    fillMode: Image.PreserveAspectFit
+                    source: visible && viewPane.previewAttachmentPath.length > 0
+                        ? ("file://" + viewPane.previewAttachmentPath)
+                        : ""
+                }
+
+                Controls.Label {
+                    anchors.centerIn: parent
+                    visible: !viewPane.previewAttachmentMime.startsWith("image/")
+                    text: qsTr("Preview ready: %1\nClick 'Open Externally' to view in your PDF/document viewer.")
+                        .arg(viewPane.previewAttachmentTitle)
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                }
+            }
+        }
+    }
+
+    Controls.Popup {
+        id: moveFolderPopup
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(viewPane.width - 40, 340)
+        height: Math.min(viewPane.height - 40, 360)
+        padding: Theme.largeSpacing
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: Theme.smallSpacing
+            Controls.Label {
+                text: qsTr("Move Message to Folder")
+                font.bold: true
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: folderListModel
+                delegate: Controls.ItemDelegate {
+                    width: ListView.view.width
+                    visible: model.accountId === messageController.accountId
+                    height: visible ? implicitHeight : 0
+                    text: model.name
+                    onClicked: {
+                        messageController.moveMessage(messageController.messageId, model.id)
+                        moveFolderPopup.close()
+                    }
+                }
+            }
+            Controls.Button {
+                Layout.alignment: Qt.AlignRight
+                text: qsTr("Cancel")
+                onClicked: moveFolderPopup.close()
+            }
+        }
+    }
+
+    Controls.Popup {
+        id: deletePermConfirmPopup
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(viewPane.width - 40, 360)
+        padding: Theme.largeSpacing
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: Theme.largeSpacing
+            Controls.Label {
+                text: qsTr("Delete Message Permanently?")
+                font.bold: true
+            }
+            Controls.Label {
+                Layout.fillWidth: true
+                text: qsTr("This will permanently remove the message from the server and cannot be undone.")
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Controls.Button {
+                    text: qsTr("Cancel")
+                    onClicked: deletePermConfirmPopup.close()
+                }
+                Controls.Button {
+                    text: qsTr("Delete Permanently")
+                    highlighted: true
+                    onClicked: {
+                        messageController.deleteMessagePermanently(messageController.messageId)
+                        deletePermConfirmPopup.close()
+                    }
+                }
+            }
+        }
     }
 }

@@ -33,6 +33,11 @@ class MessageController : public QObject
     Q_PROPERTY(bool listUnsubscribePost READ listUnsubscribePost NOTIFY messageChanged)
     Q_PROPERTY(qint64 snoozedUntil READ snoozedUntil NOTIFY messageChanged)
     Q_PROPERTY(qint64 replyReminderAt READ replyReminderAt NOTIFY messageChanged)
+    Q_PROPERTY(QString otpCode READ otpCode NOTIFY messageChanged)
+    Q_PROPERTY(QString dkimStatus READ dkimStatus NOTIFY messageChanged)
+    Q_PROPERTY(QString dmarcStatus READ dmarcStatus NOTIFY messageChanged)
+    Q_PROPERTY(QString spfStatus READ spfStatus NOTIFY messageChanged)
+    Q_PROPERTY(bool bimiVerified READ bimiVerified NOTIFY messageChanged)
     Q_PROPERTY(QVariantList attachments READ attachments NOTIFY messageChanged)
     Q_PROPERTY(QVariantList threadMessages READ threadMessages NOTIFY messageChanged)
     Q_PROPERTY(QVariantList contactSuggestions READ contactSuggestions NOTIFY contactSuggestionsChanged)
@@ -60,6 +65,11 @@ public:
     bool listUnsubscribePost() const { return m_listUnsubscribePost; }
     qint64 snoozedUntil() const { return m_snoozedUntil; }
     qint64 replyReminderAt() const { return m_replyReminderAt; }
+    QString otpCode() const { return m_otpCode; }
+    QString dkimStatus() const { return m_dkimStatus; }
+    QString dmarcStatus() const { return m_dmarcStatus; }
+    QString spfStatus() const { return m_spfStatus; }
+    bool bimiVerified() const { return m_bimiVerified; }
     QVariantList attachments() const { return m_attachments; }
     QVariantList threadMessages() const { return m_threadMessages; }
     QVariantList contactSuggestions() const { return m_contactSuggestions; }
@@ -78,11 +88,19 @@ public:
                                  const QVariantList &attachments,
                                  qint64 identityId = 0,
                                  qint64 sendAfter = 0,
-                                 bool requestReadReceipt = false);
+                                 bool requestReadReceipt = false,
+                                 bool pgpSign = false,
+                                 bool pgpEncrypt = false);
     Q_INVOKABLE void snoozeMessage(qint64 messageId, qint64 untilTs);
     Q_INVOKABLE void setReplyReminder(qint64 messageId, qint64 remindAt);
     Q_INVOKABLE void sendReadReceipt(qint64 messageId, bool send = true);
     Q_INVOKABLE void unsubscribeMessage(qint64 messageId);
+    Q_INVOKABLE void moveMessage(qint64 messageId, qint64 targetFolderId);
+    Q_INVOKABLE void deleteMessagePermanently(qint64 messageId);
+    Q_INVOKABLE void decryptPgpMessage(qint64 messageId);
+    Q_INVOKABLE void prepareAttachmentPreview(qint64 attachmentId);
+    Q_INVOKABLE void copyToClipboard(const QString &text);
+    Q_INVOKABLE void openInBrowser();
     Q_INVOKABLE void openAttachment(qint64 attachmentId);
     Q_INVOKABLE void saveAttachmentAs(qint64 attachmentId, const QUrl &destFileUrl);
     Q_INVOKABLE void saveAllAttachments(const QUrl &destDirUrl);
@@ -110,6 +128,8 @@ Q_SIGNALS:
     void contactSuggestionsChanged();
     void unsubscribeCompleted(bool unsubscribed, const QString &method, const QString &targetOrUrl, const QString &error);
     void reminderTriggered(qint64 messageId, const QString &subject, const QString &kind);
+    void pgpDecrypted(bool verified, const QString &plaintext, const QString &details, const QString &error);
+    void attachmentPreviewReady(qint64 attachmentId, const QString &filename, const QString &mimeType, const QString &localPath);
 
 private Q_SLOTS:
     void onResponse(int id, const QJsonObject &result, const QJsonObject &error);
@@ -126,6 +146,8 @@ private:
     int m_rawReqId = -1;
     int m_contactsReqId = -1;
     int m_unsubReqId = -1;
+    int m_pgpReqId = -1;
+    QHash<int, qint64> m_pendingPreviewIds; // reqId -> attachmentId
     QHash<int, QString> m_pendingAttAction; // reqId -> "open" | destFilePath
     QHash<int, QString> m_pendingInlineAtts; // reqId -> content_id
     QHash<QString, QString> m_inlineCidPaths; // content_id -> local_path
@@ -152,6 +174,11 @@ private:
     bool m_listUnsubscribePost = false;
     qint64 m_snoozedUntil = 0;
     qint64 m_replyReminderAt = 0;
+    QString m_otpCode;
+    QString m_dkimStatus;
+    QString m_dmarcStatus;
+    QString m_spfStatus;
+    bool m_bimiVerified = false;
     QVariantList m_attachments;
     QVariantList m_threadMessages;
 };

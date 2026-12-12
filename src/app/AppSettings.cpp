@@ -153,3 +153,58 @@ void AppSettings::setAsDefaultMailClient()
 
     refreshDefaultMailClient();
 }
+
+bool AppSettings::blockRemoteImages() const
+{
+    return m_settings.value(QStringLiteral("privacy/blockRemoteImages"), true).toBool();
+}
+
+void AppSettings::setBlockRemoteImages(bool block)
+{
+    if (blockRemoteImages() == block) {
+        return;
+    }
+    m_settings.setValue(QStringLiteral("privacy/blockRemoteImages"), block);
+    Q_EMIT blockRemoteImagesChanged();
+}
+
+QStringList AppSettings::trustedImageSenders() const
+{
+    return m_settings.value(QStringLiteral("privacy/trustedImageSenders")).toStringList();
+}
+
+bool AppSettings::isSenderTrustedForImages(const QString &senderEmail) const
+{
+    const QString norm = senderEmail.trimmed().toLower();
+    if (norm.isEmpty()) {
+        return false;
+    }
+    return trustedImageSenders().contains(norm);
+}
+
+void AppSettings::trustSenderForImages(const QString &senderEmail)
+{
+    const QString norm = senderEmail.trimmed().toLower();
+    if (norm.isEmpty()) {
+        return;
+    }
+    QStringList list = trustedImageSenders();
+    if (!list.contains(norm)) {
+        list.append(norm);
+        m_settings.setValue(QStringLiteral("privacy/trustedImageSenders"), list);
+        Q_EMIT trustedImageSendersChanged();
+    }
+}
+
+void AppSettings::untrustSenderForImages(const QString &senderEmail)
+{
+    const QString norm = senderEmail.trimmed().toLower();
+    if (norm.isEmpty()) {
+        return;
+    }
+    QStringList list = trustedImageSenders();
+    if (list.removeAll(norm) > 0) {
+        m_settings.setValue(QStringLiteral("privacy/trustedImageSenders"), list);
+        Q_EMIT trustedImageSendersChanged();
+    }
+}

@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QSettings>
 #include <QString>
+#include <QStringList>
 
 class AppSettings : public QObject
 {
@@ -14,6 +15,8 @@ class AppSettings : public QObject
     Q_PROPERTY(int windowHeight READ windowHeight WRITE setWindowHeight NOTIFY windowGeometryChanged)
     Q_PROPERTY(bool windowMaximized READ windowMaximized WRITE setWindowMaximized NOTIFY windowGeometryChanged)
     Q_PROPERTY(bool isDefaultMailClient READ isDefaultMailClient NOTIFY defaultMailClientChanged)
+    Q_PROPERTY(bool blockRemoteImages READ blockRemoteImages WRITE setBlockRemoteImages NOTIFY blockRemoteImagesChanged)
+    Q_PROPERTY(QStringList trustedImageSenders READ trustedImageSenders NOTIFY trustedImageSendersChanged)
 
 public:
     explicit AppSettings(QObject *parent = nullptr);
@@ -40,12 +43,21 @@ public:
     Q_INVOKABLE void refreshDefaultMailClient();
     Q_INVOKABLE void setAsDefaultMailClient();
 
+    bool blockRemoteImages() const;
+    void setBlockRemoteImages(bool block);
+    QStringList trustedImageSenders() const;
+    Q_INVOKABLE bool isSenderTrustedForImages(const QString &senderEmail) const;
+    Q_INVOKABLE void trustSenderForImages(const QString &senderEmail);
+    Q_INVOKABLE void untrustSenderForImages(const QString &senderEmail);
+
 Q_SIGNALS:
     void folderModeChanged();
     void showBodyPreviewChanged();
     void undoSendSecsChanged();
     void windowGeometryChanged();
     void defaultMailClientChanged();
+    void blockRemoteImagesChanged();
+    void trustedImageSendersChanged();
 
 private:
     QSettings m_settings;
