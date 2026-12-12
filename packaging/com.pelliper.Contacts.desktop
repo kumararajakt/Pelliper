@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Pelliper Contacts
+GenericName=Contacts
+Comment=Standalone Qt contacts app backed by pelliper-daemon
+Exec=pelliper-contacts %f
+Icon=com.pelliper.Contacts
+Terminal=false
+Type=Application
+Categories=Office;ContactManagement;Qt;
+MimeType=text/vcard;text/x-vcard;
+StartupNotify=true

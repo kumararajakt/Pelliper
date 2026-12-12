@@ -78,6 +78,10 @@ Controls.ApplicationWindow {
         }
     }
 
+    function openContactsWindow() {
+        appSettings.launchContactsApp()
+    }
+
     function isTextInputFocused() {
         const item = activeFocusItem
         return item && (item.toString().indexOf("TextField") >= 0
@@ -99,6 +103,7 @@ Controls.ApplicationWindow {
         onNewMessageRequested: composerDialog.openCompose(messageController.accountId)
         onNewViewerWindowRequested: root.openViewerWindow()
         onCalendarRequested: root.openCalendarWindow()
+        onContactsRequested: root.openContactsWindow()
         onAddAccountRequested: {
             accountSetupDialog.resetWizard()
             accountSetupDialog.open()

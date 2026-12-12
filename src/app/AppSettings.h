@@ -141,6 +141,7 @@ public:
     Q_INVOKABLE bool exportDatabaseSnapshot(const QUrl &destUrl) const;
     Q_INVOKABLE void deleteLocalCache() const;
     Q_INVOKABLE bool launchCalendarApp() const;
+    Q_INVOKABLE bool launchContactsApp() const;
 
 Q_SIGNALS:
     void folderModeChanged();

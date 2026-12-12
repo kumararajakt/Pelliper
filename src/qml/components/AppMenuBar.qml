@@ -7,6 +7,7 @@ Platform.MenuBar {
     signal newMessageRequested()
     signal newViewerWindowRequested()
     signal calendarRequested()
+    signal contactsRequested()
     signal addAccountRequested()
     signal settingsRequested()
     signal aboutRequested()
@@ -53,6 +54,10 @@ Platform.MenuBar {
         Platform.MenuItem {
             text: qsTr("&Calendar…")
             onTriggered: menuBarRoot.calendarRequested()
+        }
+        Platform.MenuItem {
+            text: qsTr("C&ontacts…")
+            onTriggered: menuBarRoot.contactsRequested()
         }
         Platform.MenuSeparator {}
         Platform.Menu {

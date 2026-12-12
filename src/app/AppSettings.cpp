@@ -713,3 +713,12 @@ bool AppSettings::launchCalendarApp() const
     }
     return QProcess::startDetached(QStringLiteral("pelliper-calendar"), {});
 }
+
+bool AppSettings::launchContactsApp() const
+{
+    const QString sibling = QCoreApplication::applicationDirPath() + QStringLiteral("/pelliper-contacts");
+    if (QFile::exists(sibling)) {
+        return QProcess::startDetached(sibling, {});
+    }
+    return QProcess::startDetached(QStringLiteral("pelliper-contacts"), {});
+}
