@@ -6,6 +6,7 @@ Platform.MenuBar {
 
     signal newMessageRequested()
     signal newViewerWindowRequested()
+    signal calendarRequested()
     signal addAccountRequested()
     signal settingsRequested()
     signal aboutRequested()
@@ -48,6 +49,10 @@ Platform.MenuBar {
         Platform.MenuItem {
             text: appSettings.sidebarCollapsed ? qsTr("Show &Folders") : qsTr("Hide &Folders")
             onTriggered: appSettings.sidebarCollapsed = !appSettings.sidebarCollapsed
+        }
+        Platform.MenuItem {
+            text: qsTr("&Calendar…")
+            onTriggered: menuBarRoot.calendarRequested()
         }
         Platform.MenuSeparator {}
         Platform.Menu {

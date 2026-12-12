@@ -22,6 +22,7 @@
 #include "app/AccountController.h"
 #include "app/AppSettings.h"
 #include "app/AvatarImageProvider.h"
+#include "app/CalendarController.h"
 #include "app/MessageController.h"
 #include "app/NotificationService.h"
 #include "ipc/DaemonClient.h"
@@ -95,6 +96,7 @@ int main(int argc, char *argv[])
     AppSettings appSettings;
     DaemonClient daemonClient;
     AccountController accountController(&daemonClient);
+    CalendarController calendarController(&daemonClient);
     MessageController messageController(&daemonClient);
     NotificationService notificationService(&daemonClient);
     FolderModel folderModel(&daemonClient);
@@ -115,6 +117,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("appSettings"), &appSettings);
     engine.rootContext()->setContextProperty(QStringLiteral("daemonClient"), &daemonClient);
     engine.rootContext()->setContextProperty(QStringLiteral("accountController"), &accountController);
+    engine.rootContext()->setContextProperty(QStringLiteral("calendarController"), &calendarController);
     engine.rootContext()->setContextProperty(QStringLiteral("messageController"), &messageController);
     engine.rootContext()->setContextProperty(QStringLiteral("folderModel"), &folderModel);
     engine.rootContext()->setContextProperty(QStringLiteral("threadListModel"), &threadListModel);

@@ -704,3 +704,12 @@ void AppSettings::deleteLocalCache() const
     QDir(cacheDir).removeRecursively();
     QDir().mkpath(cacheDir);
 }
+
+bool AppSettings::launchCalendarApp() const
+{
+    const QString sibling = QCoreApplication::applicationDirPath() + QStringLiteral("/pelliper-calendar");
+    if (QFile::exists(sibling)) {
+        return QProcess::startDetached(sibling, {});
+    }
+    return QProcess::startDetached(QStringLiteral("pelliper-calendar"), {});
+}

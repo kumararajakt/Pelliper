@@ -938,6 +938,49 @@ Item {
                 }
             }
 
+            // ICS Calendar Invitation RSVP Card
+            Rectangle {
+                visible: messageController.textPlain.indexOf("BEGIN:VEVENT") >= 0
+                Layout.fillWidth: true
+                radius: 6
+                color: Theme.alternateBackgroundColor
+                border.width: 1
+                border.color: Theme.highlightColor
+                implicitHeight: icsRow.implicitHeight + Theme.smallSpacing * 2
+
+                RowLayout {
+                    id: icsRow
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        leftMargin: Theme.largeSpacing
+                        rightMargin: Theme.largeSpacing
+                    }
+                    spacing: Theme.smallSpacing
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Calendar invitation included in this message")
+                        font.bold: true
+                        color: Theme.textColor
+                    }
+                    Controls.Button {
+                        text: qsTr("Accept")
+                        highlighted: true
+                        onClicked: calendarController.importIcsAndRespond(messageController.accountId, messageController.textPlain, "accepted")
+                    }
+                    Controls.Button {
+                        text: qsTr("Maybe")
+                        onClicked: calendarController.importIcsAndRespond(messageController.accountId, messageController.textPlain, "tentative")
+                    }
+                    Controls.Button {
+                        text: qsTr("Decline")
+                        onClicked: calendarController.importIcsAndRespond(messageController.accountId, messageController.textPlain, "declined")
+                    }
+                }
+            }
+
             Rectangle {
                 visible: viewPane.headerDetailsExpanded
                 Layout.fillWidth: true

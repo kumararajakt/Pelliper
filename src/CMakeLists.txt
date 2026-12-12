@@ -15,6 +15,8 @@ target_sources(pelliper PRIVATE
     app/AvatarImageProvider.cpp
     app/AccountController.h
     app/AccountController.cpp
+    app/CalendarController.h
+    app/CalendarController.cpp
     app/MessageController.h
     app/MessageController.cpp
     app/NotificationService.h
@@ -60,6 +62,7 @@ else()
         RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
         "qml/*.qml"
     )
+    list(REMOVE_ITEM PELLIPER_QT_QML_FILES "qml/windows/CalendarWindow.qml")
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/qml/Theme.qml")
         set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
     endif()
@@ -114,4 +117,48 @@ if(PELLIPER_USE_KDE)
     install(TARGETS pelliper ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 else()
     install(TARGETS pelliper RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
+
+# Standalone Pelliper Calendar app
+add_executable(pelliper-calendar
+    calendar_main.cpp
+    app/AppSettings.h
+    app/AppSettings.cpp
+    app/CalendarController.h
+    app/CalendarController.cpp
+    ipc/DaemonClient.h
+    ipc/DaemonClient.cpp
+)
+
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+qt_add_qml_module(pelliper-calendar
+    URI "com.pelliper.calendar"
+    VERSION 1.0
+    RESOURCE_PREFIX "/qt/qml"
+    QML_FILES
+        qml/Theme.qml
+        qml/windows/CalendarWindow.qml
+)
+
+set_source_files_properties(../packaging/com.pelliper.Calendar.svg PROPERTIES QT_RESOURCE_ALIAS "pelliper-calendar.svg")
+qt_add_resources(pelliper-calendar "pelliper_calendar_icons"
+    PREFIX "/icons"
+    FILES ../packaging/com.pelliper.Calendar.svg
+)
+
+target_link_libraries(pelliper-calendar PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::Network
+    Qt6::DBus
+)
+
+if(PELLIPER_USE_KDE)
+    install(TARGETS pelliper-calendar ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+else()
+    install(TARGETS pelliper-calendar RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()

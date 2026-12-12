@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Pelliper Calendar
+GenericName=Calendar
+Comment=Standalone Qt calendar app backed by pelliper-daemon
+Exec=pelliper-calendar %f
+Icon=com.pelliper.Calendar
+Terminal=false
+Type=Application
+Categories=Office;Calendar;Qt;
+MimeType=text/calendar;
+StartupNotify=true

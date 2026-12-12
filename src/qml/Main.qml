@@ -68,6 +68,16 @@ Controls.ApplicationWindow {
         }
     }
 
+    function openCalendarWindow() {
+        if (appSettings.launchCalendarApp()) {
+            return
+        }
+        const comp = Qt.createComponent("windows/CalendarWindow.qml")
+        if (comp.status === Component.Ready) {
+            comp.createObject(root)
+        }
+    }
+
     function isTextInputFocused() {
         const item = activeFocusItem
         return item && (item.toString().indexOf("TextField") >= 0
@@ -88,6 +98,7 @@ Controls.ApplicationWindow {
     AppMenuBar {
         onNewMessageRequested: composerDialog.openCompose(messageController.accountId)
         onNewViewerWindowRequested: root.openViewerWindow()
+        onCalendarRequested: root.openCalendarWindow()
         onAddAccountRequested: {
             accountSetupDialog.resetWizard()
             accountSetupDialog.open()
@@ -147,6 +158,13 @@ Controls.ApplicationWindow {
                 pendingPayload = null
                 messageController.sendMessage(p.accountId, p.to, p.cc, p.bcc, p.subject, p.body, p.attachments, p.identityId || 0, p.sendAfter || 0, !!p.requestReadReceipt, !!p.pgpSign, !!p.pgpEncrypt)
             }
+        }
+    }
+
+    Connections {
+        target: calendarController
+        function onEventReminder(eventId, title, startTs) {
+            root.showPassiveNotification(qsTr("Upcoming event: %1").arg(title), "long")
         }
     }
 

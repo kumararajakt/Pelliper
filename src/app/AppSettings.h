@@ -140,6 +140,7 @@ public:
     Q_INVOKABLE QVariantMap storageStats() const;
     Q_INVOKABLE bool exportDatabaseSnapshot(const QUrl &destUrl) const;
     Q_INVOKABLE void deleteLocalCache() const;
+    Q_INVOKABLE bool launchCalendarApp() const;
 
 Q_SIGNALS:
     void folderModeChanged();
