@@ -83,10 +83,10 @@ Controls.ApplicationWindow {
 
     ComposerDialog {
         id: composerDialog
-        onSendRequested: (accountId, to, cc, bcc, subject, body, attachments) => {
-            const delay = appSettings.undoSendSecs
+        onSendRequested: (accountId, to, cc, bcc, subject, body, attachments, identityId, sendAfter, requestReadReceipt) => {
+            const delay = sendAfter > 0 ? 0 : appSettings.undoSendSecs
             if (delay <= 0) {
-                messageController.sendMessage(accountId, to, cc, bcc, subject, body, attachments)
+                messageController.sendMessage(accountId, to, cc, bcc, subject, body, attachments, identityId, sendAfter, requestReadReceipt)
                 return
             }
             undoSendTimer.pendingPayload = {
@@ -96,7 +96,10 @@ Controls.ApplicationWindow {
                 "bcc": bcc,
                 "subject": subject,
                 "body": body,
-                "attachments": attachments
+                "attachments": attachments,
+                "identityId": identityId,
+                "sendAfter": sendAfter,
+                "requestReadReceipt": requestReadReceipt
             }
             undoSendTimer.interval = delay * 1000
             undoSendTimer.restart()
@@ -121,7 +124,7 @@ Controls.ApplicationWindow {
             if (pendingPayload) {
                 const p = pendingPayload
                 pendingPayload = null
-                messageController.sendMessage(p.accountId, p.to, p.cc, p.bcc, p.subject, p.body, p.attachments)
+                messageController.sendMessage(p.accountId, p.to, p.cc, p.bcc, p.subject, p.body, p.attachments, p.identityId || 0, p.sendAfter || 0, !!p.requestReadReceipt)
             }
         }
     }
@@ -131,11 +134,26 @@ Controls.ApplicationWindow {
         function onOutboxStatus(status, error) {
             if (status === "queued") {
                 root.showPassiveNotification(qsTr("Sending message…"), "short")
+            } else if (status === "scheduled") {
+                root.showPassiveNotification(qsTr("Message scheduled to send later"), "short")
             } else if (status === "sent") {
                 root.showPassiveNotification(qsTr("Message sent"), "short")
             } else if (status === "failed" || status === "retrying") {
                 root.showPassiveNotification(qsTr("Send issue: %1").arg(error), "long")
             }
+        }
+        function onUnsubscribeCompleted(unsubscribed, method, targetOrUrl, error) {
+            if (error && error.length > 0) {
+                root.showPassiveNotification(qsTr("Unsubscribe failed: %1").arg(error), "long")
+            } else if (unsubscribed) {
+                root.showPassiveNotification(qsTr("Unsubscribed via %1").arg(method), "short")
+            } else {
+                root.showPassiveNotification(qsTr("Opened unsubscribe page in browser"), "short")
+            }
+        }
+        function onReminderTriggered(messageId, subject, kind) {
+            const label = kind === "snooze" ? qsTr("Snoozed message returned: %1") : qsTr("Reply reminder: %1")
+            root.showPassiveNotification(label.arg(subject), "long")
         }
         function onAttachmentSaved(path) {
             root.showPassiveNotification(qsTr("Saved attachment to %1").arg(path), "short")

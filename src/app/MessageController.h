@@ -27,6 +27,12 @@ class MessageController : public QObject
     Q_PROPERTY(bool bodySynced READ bodySynced NOTIFY messageChanged)
     Q_PROPERTY(bool unread READ unread NOTIFY messageChanged)
     Q_PROPERTY(bool starred READ starred NOTIFY messageChanged)
+    Q_PROPERTY(QString dispositionNotificationTo READ dispositionNotificationTo NOTIFY messageChanged)
+    Q_PROPERTY(bool readReceiptSent READ readReceiptSent NOTIFY messageChanged)
+    Q_PROPERTY(QString listUnsubscribe READ listUnsubscribe NOTIFY messageChanged)
+    Q_PROPERTY(bool listUnsubscribePost READ listUnsubscribePost NOTIFY messageChanged)
+    Q_PROPERTY(qint64 snoozedUntil READ snoozedUntil NOTIFY messageChanged)
+    Q_PROPERTY(qint64 replyReminderAt READ replyReminderAt NOTIFY messageChanged)
     Q_PROPERTY(QVariantList attachments READ attachments NOTIFY messageChanged)
     Q_PROPERTY(QVariantList threadMessages READ threadMessages NOTIFY messageChanged)
     Q_PROPERTY(QVariantList contactSuggestions READ contactSuggestions NOTIFY contactSuggestionsChanged)
@@ -48,6 +54,12 @@ public:
     bool bodySynced() const { return m_bodySynced; }
     bool unread() const { return m_unread; }
     bool starred() const { return m_starred; }
+    QString dispositionNotificationTo() const { return m_dispositionNotificationTo; }
+    bool readReceiptSent() const { return m_readReceiptSent; }
+    QString listUnsubscribe() const { return m_listUnsubscribe; }
+    bool listUnsubscribePost() const { return m_listUnsubscribePost; }
+    qint64 snoozedUntil() const { return m_snoozedUntil; }
+    qint64 replyReminderAt() const { return m_replyReminderAt; }
     QVariantList attachments() const { return m_attachments; }
     QVariantList threadMessages() const { return m_threadMessages; }
     QVariantList contactSuggestions() const { return m_contactSuggestions; }
@@ -63,7 +75,14 @@ public:
                                  const QString &bcc,
                                  const QString &subject,
                                  const QString &body,
-                                 const QVariantList &attachments);
+                                 const QVariantList &attachments,
+                                 qint64 identityId = 0,
+                                 qint64 sendAfter = 0,
+                                 bool requestReadReceipt = false);
+    Q_INVOKABLE void snoozeMessage(qint64 messageId, qint64 untilTs);
+    Q_INVOKABLE void setReplyReminder(qint64 messageId, qint64 remindAt);
+    Q_INVOKABLE void sendReadReceipt(qint64 messageId, bool send = true);
+    Q_INVOKABLE void unsubscribeMessage(qint64 messageId);
     Q_INVOKABLE void openAttachment(qint64 attachmentId);
     Q_INVOKABLE void saveAttachmentAs(qint64 attachmentId, const QUrl &destFileUrl);
     Q_INVOKABLE void saveAllAttachments(const QUrl &destDirUrl);
@@ -89,6 +108,8 @@ Q_SIGNALS:
     void draftSaved(qint64 draftId);
     void rawSourceReady(const QString &rawText);
     void contactSuggestionsChanged();
+    void unsubscribeCompleted(bool unsubscribed, const QString &method, const QString &targetOrUrl, const QString &error);
+    void reminderTriggered(qint64 messageId, const QString &subject, const QString &kind);
 
 private Q_SLOTS:
     void onResponse(int id, const QJsonObject &result, const QJsonObject &error);
@@ -104,6 +125,7 @@ private:
     int m_draftSaveReqId = -1;
     int m_rawReqId = -1;
     int m_contactsReqId = -1;
+    int m_unsubReqId = -1;
     QHash<int, QString> m_pendingAttAction; // reqId -> "open" | destFilePath
     QHash<int, QString> m_pendingInlineAtts; // reqId -> content_id
     QHash<QString, QString> m_inlineCidPaths; // content_id -> local_path
@@ -124,6 +146,12 @@ private:
     bool m_bodySynced = false;
     bool m_unread = false;
     bool m_starred = false;
+    QString m_dispositionNotificationTo;
+    bool m_readReceiptSent = false;
+    QString m_listUnsubscribe;
+    bool m_listUnsubscribePost = false;
+    qint64 m_snoozedUntil = 0;
+    qint64 m_replyReminderAt = 0;
     QVariantList m_attachments;
     QVariantList m_threadMessages;
 };

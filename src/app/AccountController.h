@@ -16,6 +16,9 @@ class AccountController : public QObject
     Q_PROPERTY(int accountCount READ accountCount NOTIFY accountsChanged)
     Q_PROPERTY(bool accountsLoaded READ accountsLoaded NOTIFY accountsChanged)
     Q_PROPERTY(QVariantList accounts READ accounts NOTIFY accountsChanged)
+    Q_PROPERTY(QVariantList identities READ identities NOTIFY identitiesChanged)
+    Q_PROPERTY(QVariantList rules READ rules NOTIFY rulesChanged)
+    Q_PROPERTY(QVariantList blockedSenders READ blockedSenders NOTIFY blockedSendersChanged)
 
 public:
     explicit AccountController(DaemonClient *client, QObject *parent = nullptr);
@@ -25,6 +28,9 @@ public:
     int accountCount() const { return m_accounts.size(); }
     bool accountsLoaded() const { return m_accountsLoaded; }
     QVariantList accounts() const;
+    QVariantList identities() const { return m_identities; }
+    QVariantList rules() const { return m_rules; }
+    QVariantList blockedSenders() const { return m_blockedSenders; }
 
     Q_INVOKABLE void refreshAccounts();
     Q_INVOKABLE void lookupAutoconfig(const QString &email);
@@ -35,14 +41,35 @@ public:
                                    int syncIntervalSecs,
                                    const QString &signature,
                                    bool enabled,
-                                   const QString &downloadPolicy = QStringLiteral("bodies"));
+                                   const QString &downloadPolicy = QStringLiteral("bodies"),
+                                   const QString &customTlsPem = QString(),
+                                   const QString &delegatedUser = QString(),
+                                   const QString &autoCc = QString(),
+                                   const QString &autoBcc = QString(),
+                                   bool requestReadReceipt = false);
     Q_INVOKABLE void clearAccountCache(qint64 accountId);
     Q_INVOKABLE void removeAccount(qint64 accountId);
+
+    Q_INVOKABLE void refreshIdentities(qint64 accountId = 0);
+    Q_INVOKABLE void addIdentity(qint64 accountId, const QString &email, const QString &displayName, const QString &replyTo, const QString &signature, bool isDefault);
+    Q_INVOKABLE void deleteIdentity(qint64 identityId);
+
+    Q_INVOKABLE void refreshRules(qint64 accountId = 0);
+    Q_INVOKABLE void addRule(qint64 accountId, const QString &name, const QString &matchMode, const QString &conditionsJson, const QString &actionsJson, bool stopProcessing);
+    Q_INVOKABLE void deleteRule(qint64 ruleId);
+    Q_INVOKABLE void importSieve(qint64 accountId, const QString &script);
+
+    Q_INVOKABLE void refreshBlockedSenders(qint64 accountId = 0);
+    Q_INVOKABLE void blockSender(qint64 accountId, const QString &emailOrDomain);
+    Q_INVOKABLE void unblockSender(qint64 blockId);
 
 Q_SIGNALS:
     void busyChanged();
     void errorMessageChanged();
     void accountsChanged();
+    void identitiesChanged();
+    void rulesChanged();
+    void blockedSendersChanged();
     void autoconfigCompleted(bool found, const QJsonObject &config);
     void oauthUrlReady(const QString &authUrl);
     void oauthCompleted(bool success, const QString &accessToken, const QString &refreshToken, qint64 expiresAt, const QString &error);
@@ -62,10 +89,16 @@ private:
     bool m_accountsLoaded = false;
     QString m_errorMessage;
     QJsonArray m_accounts;
+    QVariantList m_identities;
+    QVariantList m_rules;
+    QVariantList m_blockedSenders;
 
     int m_listReqId = -1;
     int m_autoconfigReqId = -1;
     int m_oauthReqId = -1;
     int m_addReqId = -1;
+    int m_identitiesReqId = -1;
+    int m_rulesReqId = -1;
+    int m_blockedReqId = -1;
     QString m_oauthSessionId;
 };

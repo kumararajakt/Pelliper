@@ -305,6 +305,61 @@ Controls.Dialog {
                                     }
 
                                     Controls.Label {
+                                        text: qsTr("Auto Cc:")
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    Controls.TextField {
+                                        id: autoCcInput
+                                        Layout.fillWidth: true
+                                        text: modelData.auto_cc || ""
+                                        placeholderText: qsTr("Comma-separated Cc addresses…")
+                                    }
+
+                                    Controls.Label {
+                                        text: qsTr("Auto Bcc:")
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    Controls.TextField {
+                                        id: autoBccInput
+                                        Layout.fillWidth: true
+                                        text: modelData.auto_bcc || ""
+                                        placeholderText: qsTr("Comma-separated Bcc addresses…")
+                                    }
+
+                                    Controls.Label {
+                                        text: qsTr("Delegated Mailbox:")
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    Controls.TextField {
+                                        id: delegatedInput
+                                        Layout.fillWidth: true
+                                        text: modelData.delegated_user || ""
+                                        placeholderText: qsTr("Optional shared/delegated mailbox user…")
+                                    }
+
+                                    Controls.Label {
+                                        text: qsTr("Read Receipts:")
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    Controls.CheckBox {
+                                        id: readReceiptCheck
+                                        text: qsTr("Request read receipts by default")
+                                        checked: !!modelData.request_read_receipt
+                                    }
+
+                                    Controls.Label {
+                                        text: qsTr("Trusted TLS PEM:")
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignTop
+                                    }
+                                    Controls.TextArea {
+                                        id: tlsPemInput
+                                        Layout.fillWidth: true
+                                        implicitHeight: 56
+                                        text: modelData.custom_tls_pem || ""
+                                        placeholderText: qsTr("Optional custom PEM certificate (-----BEGIN CERTIFICATE-----)…")
+                                    }
+
+                                    Controls.Label {
                                         text: qsTr("Signature:")
                                         Layout.alignment: Qt.AlignRight | Qt.AlignTop
                                     }
@@ -339,7 +394,12 @@ Controls.Dialog {
                                             intervalSpin.value,
                                             sigInput.text,
                                             enabledSwitch.checked,
-                                            downloadPolicyCombo.policyValues[downloadPolicyCombo.currentIndex]
+                                            downloadPolicyCombo.policyValues[downloadPolicyCombo.currentIndex],
+                                            tlsPemInput.text,
+                                            delegatedInput.text.trim(),
+                                            autoCcInput.text.trim(),
+                                            autoBccInput.text.trim(),
+                                            readReceiptCheck.checked
                                         )
                                     }
                                 }

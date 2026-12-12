@@ -22,7 +22,7 @@ Controls.Dialog {
     property bool showCcBcc: false
     property bool richTextMode: false
 
-    signal sendRequested(var accountId, string to, string cc, string bcc, string subject, string body, var attachments)
+    signal sendRequested(var accountId, string to, string cc, string bcc, string subject, string body, var attachments, var identityId, var sendAfter, bool requestReadReceipt)
 
     function defaultAccountId(accId) {
         if (accId > 0) return accId
@@ -381,14 +381,31 @@ Controls.Dialog {
                     composer.close()
                 }
             }
+            Controls.CheckBox {
+                id: receiptCheck
+                text: qsTr("Read Receipt")
+                checked: false
+            }
+            Controls.ComboBox {
+                id: sendLaterCombo
+                model: [qsTr("Send Now"), qsTr("In 1 Hour"), qsTr("Tomorrow")]
+                currentIndex: 0
+            }
             Controls.Button {
                 highlighted: true
                 icon.name: "mail-send"
-                text: qsTr("Send")
+                text: sendLaterCombo.currentIndex > 0 ? qsTr("Schedule") : qsTr("Send")
                 enabled: toField.text.trim().length > 0
                 onClicked: {
                     draftAutoSaveTimer.stop()
                     messageController.discardDraft(composer.draftId)
+                    const nowSec = Math.floor(Date.now() / 1000)
+                    let sendAfter = 0
+                    if (sendLaterCombo.currentIndex === 1) {
+                        sendAfter = nowSec + 3600
+                    } else if (sendLaterCombo.currentIndex === 2) {
+                        sendAfter = nowSec + 86400
+                    }
                     composer.sendRequested(
                         composer.accountId,
                         toField.text.trim(),
@@ -396,7 +413,10 @@ Controls.Dialog {
                         bccField.text.trim(),
                         subjectField.text,
                         bodyArea.text,
-                        composer.attachmentsList
+                        composer.attachmentsList,
+                        0,
+                        sendAfter,
+                        receiptCheck.checked
                     )
                     composer.close()
                 }

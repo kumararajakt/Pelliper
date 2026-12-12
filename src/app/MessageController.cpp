@@ -95,7 +95,10 @@ void MessageController::sendMessage(qint64 accountId,
                                     const QString &bcc,
                                     const QString &subject,
                                     const QString &body,
-                                    const QVariantList &attachments)
+                                    const QVariantList &attachments,
+                                    qint64 identityId,
+                                    qint64 sendAfter,
+                                    bool requestReadReceipt)
 {
     QJsonObject params;
     params.insert(QStringLiteral("account_id"), accountId);
@@ -105,7 +108,56 @@ void MessageController::sendMessage(qint64 accountId,
     params.insert(QStringLiteral("subject"), subject);
     params.insert(QStringLiteral("body"), body);
     params.insert(QStringLiteral("attachments"), QJsonArray::fromVariantList(attachments));
+    if (identityId > 0) {
+        params.insert(QStringLiteral("identity_id"), identityId);
+    }
+    if (sendAfter > 0) {
+        params.insert(QStringLiteral("send_after"), sendAfter);
+    }
+    if (requestReadReceipt) {
+        params.insert(QStringLiteral("request_read_receipt"), true);
+    }
     m_client->sendRequest(QStringLiteral("message.send"), params);
+}
+
+void MessageController::snoozeMessage(qint64 messageId, qint64 untilTs)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("message_id"), messageId);
+    params.insert(QStringLiteral("until_ts"), untilTs);
+    m_client->sendRequest(QStringLiteral("message.snooze"), params);
+    Q_EMIT messageRemoved(messageId);
+}
+
+void MessageController::setReplyReminder(qint64 messageId, qint64 remindAt)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("message_id"), messageId);
+    params.insert(QStringLiteral("remind_at"), remindAt);
+    m_client->sendRequest(QStringLiteral("message.set_reply_reminder"), params);
+    if (messageId == m_messageId) {
+        m_replyReminderAt = remindAt;
+        Q_EMIT messageChanged();
+    }
+}
+
+void MessageController::sendReadReceipt(qint64 messageId, bool send)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("message_id"), messageId);
+    params.insert(QStringLiteral("send"), send);
+    m_client->sendRequest(QStringLiteral("message.send_read_receipt"), params);
+    if (messageId == m_messageId) {
+        m_readReceiptSent = true;
+        Q_EMIT messageChanged();
+    }
+}
+
+void MessageController::unsubscribeMessage(qint64 messageId)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("message_id"), messageId);
+    m_unsubReqId = m_client->sendRequest(QStringLiteral("message.unsubscribe"), params);
 }
 
 void MessageController::openAttachment(qint64 attachmentId)
@@ -250,6 +302,24 @@ void MessageController::suggestContacts(const QString &query)
 
 void MessageController::onResponse(int id, const QJsonObject &result, const QJsonObject &error)
 {
+    if (id == m_unsubReqId) {
+        m_unsubReqId = -1;
+        if (!error.isEmpty()) {
+            Q_EMIT unsubscribeCompleted(false, QString(), QString(), error.value(QStringLiteral("message")).toString());
+        } else {
+            const bool unsub = result.value(QStringLiteral("unsubscribed")).toBool();
+            const QString method = result.value(QStringLiteral("method")).toString();
+            QString target = result.value(QStringLiteral("url")).toString();
+            if (target.isEmpty()) {
+                target = result.value(QStringLiteral("to")).toString();
+            }
+            if (!unsub && method == QStringLiteral("url") && !target.isEmpty()) {
+                QDesktopServices::openUrl(QUrl(target));
+            }
+            Q_EMIT unsubscribeCompleted(unsub, method, target, QString());
+        }
+        return;
+    }
     if (id == m_contactsReqId) {
         m_contactsReqId = -1;
         m_contactSuggestions.clear();
@@ -342,6 +412,12 @@ void MessageController::onResponse(int id, const QJsonObject &result, const QJso
     const int flags = m.value(QStringLiteral("flags_bitmask")).toInt();
     m_unread = (flags & 1) == 0;
     m_starred = (flags & 2) != 0;
+    m_dispositionNotificationTo = m.value(QStringLiteral("disposition_notification_to")).toString();
+    m_readReceiptSent = m.value(QStringLiteral("read_receipt_sent")).toBool();
+    m_listUnsubscribe = m.value(QStringLiteral("list_unsubscribe")).toString();
+    m_listUnsubscribePost = m.value(QStringLiteral("list_unsubscribe_post")).toBool();
+    m_snoozedUntil = m.value(QStringLiteral("snoozed_until")).toInteger();
+    m_replyReminderAt = m.value(QStringLiteral("reply_reminder_at")).toInteger();
 
     m_attachments.clear();
     m_inlineCidPaths.clear();
@@ -413,6 +489,16 @@ void MessageController::onNotification(const QString &method, const QJsonObject 
         Q_EMIT outboxStatus(
             params.value(QStringLiteral("status")).toString(),
             params.value(QStringLiteral("error")).toString());
+    } else if (method == QStringLiteral("message.snooze_woke")) {
+        Q_EMIT reminderTriggered(
+            params.value(QStringLiteral("message_id")).toInteger(),
+            params.value(QStringLiteral("subject")).toString(),
+            QStringLiteral("snooze"));
+    } else if (method == QStringLiteral("message.reply_reminder")) {
+        Q_EMIT reminderTriggered(
+            params.value(QStringLiteral("message_id")).toInteger(),
+            params.value(QStringLiteral("subject")).toString(),
+            QStringLiteral("reply_reminder"));
     }
 }
 

@@ -396,6 +396,36 @@ Item {
                                     exportPdfDialog.open()
                                 }
                             }
+                            Controls.MenuSeparator {}
+                            Controls.MenuItem {
+                                text: qsTr("Snooze for 1 Hour")
+                                onTriggered: {
+                                    const id = messageController.messageId
+                                    messageController.snoozeMessage(id, Math.floor(Date.now() / 1000) + 3600)
+                                }
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Snooze until Tomorrow")
+                                onTriggered: {
+                                    const id = messageController.messageId
+                                    messageController.snoozeMessage(id, Math.floor(Date.now() / 1000) + 86400)
+                                }
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Remind to Reply Tomorrow")
+                                onTriggered: messageController.setReplyReminder(messageController.messageId, Math.floor(Date.now() / 1000) + 86400)
+                            }
+                            Controls.MenuSeparator {}
+                            Controls.MenuItem {
+                                visible: messageController.listUnsubscribe.length > 0
+                                text: qsTr("Unsubscribe")
+                                onTriggered: messageController.unsubscribeMessage(messageController.messageId)
+                            }
+                            Controls.MenuItem {
+                                visible: messageController.senderAddress.length > 0
+                                text: qsTr("Block Sender (%1)").arg(messageController.senderAddress)
+                                onTriggered: accountController.blockSender(messageController.accountId, messageController.senderAddress)
+                            }
                         }
                     }
                 }
@@ -639,6 +669,44 @@ Item {
                         }
 
                         Item { Layout.fillWidth: true }
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: messageController.dispositionNotificationTo.length > 0 && !messageController.readReceiptSent
+                Layout.fillWidth: true
+                radius: 6
+                color: Theme.alternateBackgroundColor
+                border.width: 1
+                border.color: Theme.separatorColor
+                implicitHeight: rrRow.implicitHeight + Theme.smallSpacing * 2
+
+                RowLayout {
+                    id: rrRow
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        leftMargin: Theme.largeSpacing
+                        rightMargin: Theme.largeSpacing
+                    }
+                    spacing: Theme.smallSpacing
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        text: qsTr("The sender requested a read receipt (%1).").arg(messageController.dispositionNotificationTo)
+                        elide: Text.ElideRight
+                        color: Theme.textColor
+                    }
+                    Controls.Button {
+                        text: qsTr("Send Receipt")
+                        highlighted: true
+                        onClicked: messageController.sendReadReceipt(messageController.messageId, true)
+                    }
+                    Controls.Button {
+                        text: qsTr("Ignore")
+                        onClicked: messageController.sendReadReceipt(messageController.messageId, false)
                     }
                 }
             }
