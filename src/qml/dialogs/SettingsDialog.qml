@@ -286,6 +286,25 @@ Controls.Dialog {
                                     }
 
                                     Controls.Label {
+                                        text: qsTr("Offline Cache:")
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    Controls.ComboBox {
+                                        id: downloadPolicyCombo
+                                        Layout.fillWidth: true
+                                        readonly property var policyValues: ["bodies", "headers", "all"]
+                                        model: [
+                                            qsTr("Bodies (90 days)"),
+                                            qsTr("Headers only"),
+                                            qsTr("Everything (with attachments)")
+                                        ]
+                                        currentIndex: {
+                                            const idx = policyValues.indexOf(modelData.download_policy || "bodies");
+                                            return idx >= 0 ? idx : 0;
+                                        }
+                                    }
+
+                                    Controls.Label {
                                         text: qsTr("Signature:")
                                         Layout.alignment: Qt.AlignRight | Qt.AlignTop
                                     }
@@ -319,7 +338,8 @@ Controls.Dialog {
                                             nameInput.text.trim(),
                                             intervalSpin.value,
                                             sigInput.text,
-                                            enabledSwitch.checked
+                                            enabledSwitch.checked,
+                                            downloadPolicyCombo.policyValues[downloadPolicyCombo.currentIndex]
                                         )
                                     }
                                 }

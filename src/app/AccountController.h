@@ -34,7 +34,8 @@ public:
                                    const QString &displayName,
                                    int syncIntervalSecs,
                                    const QString &signature,
-                                   bool enabled);
+                                   bool enabled,
+                                   const QString &downloadPolicy = QStringLiteral("bodies"));
     Q_INVOKABLE void clearAccountCache(qint64 accountId);
     Q_INVOKABLE void removeAccount(qint64 accountId);
 

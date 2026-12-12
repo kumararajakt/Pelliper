@@ -76,13 +76,17 @@ void AccountController::updateAccount(qint64 accountId,
                                       const QString &displayName,
                                       int syncIntervalSecs,
                                       const QString &signature,
-                                      bool enabled)
+                                      bool enabled,
+                                      const QString &downloadPolicy)
 {
     QJsonObject params;
     params.insert(QStringLiteral("account_id"), accountId);
     params.insert(QStringLiteral("display_name"), displayName);
     params.insert(QStringLiteral("sync_interval_secs"), syncIntervalSecs);
     params.insert(QStringLiteral("signature"), signature);
+    if (!downloadPolicy.isEmpty()) {
+        params.insert(QStringLiteral("download_policy"), downloadPolicy);
+    }
     params.insert(QStringLiteral("enabled"), enabled);
     m_client->sendRequest(QStringLiteral("account.update"), params);
     refreshAccounts();
