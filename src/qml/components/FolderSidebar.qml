@@ -11,7 +11,20 @@ Rectangle {
     property string selectedFolderRole: "inbox"
     property double dialogTargetId: 0
     property string dialogMode: "" // "create" | "rename"
+    property string folderFilterText: ""
     signal folderSelected(var folderId, string folderName, string folderRole)
+    signal savedSearchSelected(string query)
+
+    function accountHasError(accId) {
+        if (!accId || accId <= 0) return ""
+        const list = accountController.accounts
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].id === accId && list[i].last_error && list[i].last_error.length > 0) {
+                return list[i].last_error
+            }
+        }
+        return ""
+    }
 
     function folderIconSvg(role, colorStr) {
         const c = encodeURIComponent(colorStr.toString())
@@ -82,6 +95,22 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: filterField.implicitHeight + Theme.smallSpacing * 2
+
+            Controls.TextField {
+                id: filterField
+                anchors {
+                    fill: parent
+                    margins: Theme.smallSpacing
+                }
+                placeholderText: qsTr("Filter folders…")
+                text: sidebar.folderFilterText
+                onTextChanged: sidebar.folderFilterText = text
+            }
+        }
+
         ListView {
             id: folderList
             Layout.fillWidth: true
@@ -96,7 +125,12 @@ Rectangle {
             delegate: Controls.ItemDelegate {
                 id: folderDelegate
                 width: folderList.width
-                implicitHeight: folderRow.implicitHeight + Theme.mediumSpacing * 2
+                readonly property bool matchesFilter: sidebar.folderFilterText.trim().length === 0
+                    || model.isHeader
+                    || model.name.toLowerCase().indexOf(sidebar.folderFilterText.trim().toLowerCase()) >= 0
+                readonly property bool isHiddenFolder: !model.isHeader && (model.fullPath || "").length > 0 && appSettings.isFolderHidden(model.fullPath)
+                visible: matchesFilter && !isHiddenFolder
+                implicitHeight: visible ? (folderRow.implicitHeight + Theme.mediumSpacing * 2) : 0
                 highlighted: !model.isHeader && ((model.folderId > 0 && model.folderId === sidebar.selectedFolderId)
                     || (model.isUnified && model.folderRole === sidebar.selectedFolderRole && sidebar.selectedFolderId === 0))
                 Controls.ToolTip.visible: hovered && folderNameLabel.truncated
@@ -161,6 +195,23 @@ Rectangle {
                         font.bold: model.isHeader || model.unreadCount > 0
                         opacity: model.isHeader ? 0.7 : 1.0
                         elide: Text.ElideRight
+                    }
+                    Rectangle {
+                        visible: model.isHeader && sidebar.accountHasError(model.accountId).length > 0
+                        radius: height / 2
+                        implicitWidth: 18
+                        implicitHeight: 18
+                        color: Theme.negativeTextColor
+                        Controls.ToolTip.visible: errHover.hovered
+                        Controls.ToolTip.text: sidebar.accountHasError(model.accountId)
+                        HoverHandler { id: errHover }
+                        Controls.Label {
+                            anchors.centerIn: parent
+                            text: "!"
+                            color: "#ffffff"
+                            font.bold: true
+                            font.pointSize: Theme.smallFont.pointSize
+                        }
                     }
                     Rectangle {
                         visible: !model.isHeader && model.unreadCount > 0
@@ -228,6 +279,11 @@ Rectangle {
                         onTriggered: folderModel.deleteFolder(model.folderId)
                     }
                     Controls.MenuItem {
+                        text: qsTr("Hide Folder")
+                        enabled: model.folderId > 0 && (model.fullPath || "").length > 0
+                        onTriggered: appSettings.toggleFolderHidden(model.fullPath)
+                    }
+                    Controls.MenuItem {
                         visible: model.folderRole === "trash" || model.folderRole === "spam"
                         text: model.folderRole === "trash" ? qsTr("Empty Trash") : qsTr("Empty Spam")
                         enabled: model.folderId > 0
@@ -238,6 +294,77 @@ Rectangle {
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     onTapped: if (!model.isHeader && model.folderId > 0) folderContextMenu.popup()
+                }
+
+                Timer {
+                    id: springExpandTimer
+                    interval: 600
+                    onTriggered: {
+                        if (model.hasChildren && !model.expanded) {
+                            folderModel.toggleCollapsed(model.collapseKey)
+                        }
+                    }
+                }
+
+                DropArea {
+                    anchors.fill: parent
+                    onEntered: (drag) => {
+                        if (model.hasChildren && !model.expanded) {
+                            springExpandTimer.restart()
+                        }
+                    }
+                    onExited: springExpandTimer.stop()
+                    onDropped: (drop) => {
+                        springExpandTimer.stop()
+                        if (!model.isHeader && model.folderId > 0 && drop.hasText) {
+                            const msgId = Number(drop.text)
+                            if (msgId > 0) {
+                                messageController.moveMessage(msgId, model.folderId)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pinned Saved Searches
+        ColumnLayout {
+            visible: appSettings.savedSearches.length > 0
+            Layout.fillWidth: true
+            spacing: 2
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 1
+                color: Theme.separatorColor
+            }
+
+            Controls.Label {
+                Layout.leftMargin: Theme.largeSpacing
+                Layout.topMargin: Theme.smallSpacing
+                text: qsTr("Saved Searches")
+                font.bold: true
+                font.pointSize: Theme.smallFont.pointSize
+                color: Theme.disabledTextColor
+            }
+
+            Repeater {
+                model: appSettings.savedSearches
+                delegate: RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.smallSpacing
+                    Layout.rightMargin: Theme.smallSpacing
+                    spacing: 2
+
+                    Controls.ItemDelegate {
+                        Layout.fillWidth: true
+                        text: "★ " + (modelData.name || modelData.query)
+                        onClicked: sidebar.savedSearchSelected(modelData.query)
+                    }
+                    Controls.ToolButton {
+                        text: "×"
+                        onClicked: appSettings.removeSavedSearch(index)
+                    }
                 }
             }
         }

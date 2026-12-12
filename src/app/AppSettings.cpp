@@ -3,6 +3,9 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTextStream>
@@ -207,4 +210,130 @@ void AppSettings::untrustSenderForImages(const QString &senderEmail)
         m_settings.setValue(QStringLiteral("privacy/trustedImageSenders"), list);
         Q_EMIT trustedImageSendersChanged();
     }
+}
+
+bool AppSettings::sidebarCollapsed() const
+{
+    return m_settings.value(QStringLiteral("ui/sidebarCollapsed"), false).toBool();
+}
+
+void AppSettings::setSidebarCollapsed(bool collapsed)
+{
+    if (sidebarCollapsed() == collapsed) {
+        return;
+    }
+    m_settings.setValue(QStringLiteral("ui/sidebarCollapsed"), collapsed);
+    Q_EMIT sidebarCollapsedChanged();
+}
+
+QString AppSettings::rowDensity() const
+{
+    return m_settings.value(QStringLiteral("ui/rowDensity"), QStringLiteral("comfortable")).toString();
+}
+
+void AppSettings::setRowDensity(const QString &density)
+{
+    const QString norm = (density == QStringLiteral("compact")) ? QStringLiteral("compact") : QStringLiteral("comfortable");
+    if (rowDensity() == norm) {
+        return;
+    }
+    m_settings.setValue(QStringLiteral("ui/rowDensity"), norm);
+    Q_EMIT rowDensityChanged();
+}
+
+int AppSettings::previewLines() const
+{
+    return qBound(0, m_settings.value(QStringLiteral("ui/previewLines"), 1).toInt(), 3);
+}
+
+void AppSettings::setPreviewLines(int lines)
+{
+    const int clamped = qBound(0, lines, 3);
+    if (previewLines() == clamped) {
+        return;
+    }
+    m_settings.setValue(QStringLiteral("ui/previewLines"), clamped);
+    Q_EMIT previewLinesChanged();
+}
+
+bool AppSettings::groupByDate() const
+{
+    return m_settings.value(QStringLiteral("ui/groupByDate"), true).toBool();
+}
+
+void AppSettings::setGroupByDate(bool group)
+{
+    if (groupByDate() == group) {
+        return;
+    }
+    m_settings.setValue(QStringLiteral("ui/groupByDate"), group);
+    Q_EMIT groupByDateChanged();
+}
+
+QVariantList AppSettings::savedSearches() const
+{
+    const QString raw = m_settings.value(QStringLiteral("ui/savedSearchesJson")).toString();
+    if (raw.isEmpty()) {
+        return {};
+    }
+    const QJsonArray arr = QJsonDocument::fromJson(raw.toUtf8()).array();
+    QVariantList out;
+    for (const auto &v : arr) {
+        out.append(v.toObject().toVariantMap());
+    }
+    return out;
+}
+
+void AppSettings::addSavedSearch(const QString &name, const QString &query)
+{
+    const QString q = query.trimmed();
+    if (q.isEmpty()) {
+        return;
+    }
+    const QString n = name.trimmed().isEmpty() ? q : name.trimmed();
+    QJsonArray arr = QJsonDocument::fromJson(
+        m_settings.value(QStringLiteral("ui/savedSearchesJson")).toString().toUtf8()).array();
+    QJsonObject obj;
+    obj.insert(QStringLiteral("name"), n);
+    obj.insert(QStringLiteral("query"), q);
+    arr.append(obj);
+    m_settings.setValue(QStringLiteral("ui/savedSearchesJson"), QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
+    Q_EMIT savedSearchesChanged();
+}
+
+void AppSettings::removeSavedSearch(int index)
+{
+    QJsonArray arr = QJsonDocument::fromJson(
+        m_settings.value(QStringLiteral("ui/savedSearchesJson")).toString().toUtf8()).array();
+    if (index < 0 || index >= arr.size()) {
+        return;
+    }
+    arr.removeAt(index);
+    m_settings.setValue(QStringLiteral("ui/savedSearchesJson"), QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
+    Q_EMIT savedSearchesChanged();
+}
+
+QStringList AppSettings::hiddenFolders() const
+{
+    return m_settings.value(QStringLiteral("ui/hiddenFolders")).toStringList();
+}
+
+bool AppSettings::isFolderHidden(const QString &fullPath) const
+{
+    return hiddenFolders().contains(fullPath);
+}
+
+void AppSettings::toggleFolderHidden(const QString &fullPath)
+{
+    if (fullPath.isEmpty()) {
+        return;
+    }
+    QStringList list = hiddenFolders();
+    if (list.contains(fullPath)) {
+        list.removeAll(fullPath);
+    } else {
+        list.append(fullPath);
+    }
+    m_settings.setValue(QStringLiteral("ui/hiddenFolders"), list);
+    Q_EMIT hiddenFoldersChanged();
 }

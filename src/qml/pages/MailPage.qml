@@ -44,12 +44,15 @@ Controls.Page {
 
         FolderSidebar {
             id: folderSidebar
-            visible: mainPage.wideScreen
-            Controls.SplitView.preferredWidth: mainPage.wideScreen ? 230 : 0
-            Controls.SplitView.minimumWidth: mainPage.wideScreen ? 160 : 0
+            visible: mainPage.wideScreen && !appSettings.sidebarCollapsed
+            Controls.SplitView.preferredWidth: (mainPage.wideScreen && !appSettings.sidebarCollapsed) ? 230 : 0
+            Controls.SplitView.minimumWidth: (mainPage.wideScreen && !appSettings.sidebarCollapsed) ? 160 : 0
             Controls.SplitView.maximumWidth: 420
             onFolderSelected: (folderId, folderName, folderRole) => {
                 mainPage.folderSelected(folderId, folderName, folderRole)
+            }
+            onSavedSearchSelected: (query) => {
+                messageListPane.searchFor(query)
             }
         }
 

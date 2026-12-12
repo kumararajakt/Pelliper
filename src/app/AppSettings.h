@@ -4,6 +4,7 @@
 #include <QSettings>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 
 class AppSettings : public QObject
 {
@@ -17,6 +18,12 @@ class AppSettings : public QObject
     Q_PROPERTY(bool isDefaultMailClient READ isDefaultMailClient NOTIFY defaultMailClientChanged)
     Q_PROPERTY(bool blockRemoteImages READ blockRemoteImages WRITE setBlockRemoteImages NOTIFY blockRemoteImagesChanged)
     Q_PROPERTY(QStringList trustedImageSenders READ trustedImageSenders NOTIFY trustedImageSendersChanged)
+    Q_PROPERTY(bool sidebarCollapsed READ sidebarCollapsed WRITE setSidebarCollapsed NOTIFY sidebarCollapsedChanged)
+    Q_PROPERTY(QString rowDensity READ rowDensity WRITE setRowDensity NOTIFY rowDensityChanged)
+    Q_PROPERTY(int previewLines READ previewLines WRITE setPreviewLines NOTIFY previewLinesChanged)
+    Q_PROPERTY(bool groupByDate READ groupByDate WRITE setGroupByDate NOTIFY groupByDateChanged)
+    Q_PROPERTY(QVariantList savedSearches READ savedSearches NOTIFY savedSearchesChanged)
+    Q_PROPERTY(QStringList hiddenFolders READ hiddenFolders NOTIFY hiddenFoldersChanged)
 
 public:
     explicit AppSettings(QObject *parent = nullptr);
@@ -50,6 +57,21 @@ public:
     Q_INVOKABLE void trustSenderForImages(const QString &senderEmail);
     Q_INVOKABLE void untrustSenderForImages(const QString &senderEmail);
 
+    bool sidebarCollapsed() const;
+    void setSidebarCollapsed(bool collapsed);
+    QString rowDensity() const;
+    void setRowDensity(const QString &density);
+    int previewLines() const;
+    void setPreviewLines(int lines);
+    bool groupByDate() const;
+    void setGroupByDate(bool group);
+    QVariantList savedSearches() const;
+    Q_INVOKABLE void addSavedSearch(const QString &name, const QString &query);
+    Q_INVOKABLE void removeSavedSearch(int index);
+    QStringList hiddenFolders() const;
+    Q_INVOKABLE bool isFolderHidden(const QString &fullPath) const;
+    Q_INVOKABLE void toggleFolderHidden(const QString &fullPath);
+
 Q_SIGNALS:
     void folderModeChanged();
     void showBodyPreviewChanged();
@@ -58,6 +80,12 @@ Q_SIGNALS:
     void defaultMailClientChanged();
     void blockRemoteImagesChanged();
     void trustedImageSendersChanged();
+    void sidebarCollapsedChanged();
+    void rowDensityChanged();
+    void previewLinesChanged();
+    void groupByDateChanged();
+    void savedSearchesChanged();
+    void hiddenFoldersChanged();
 
 private:
     QSettings m_settings;

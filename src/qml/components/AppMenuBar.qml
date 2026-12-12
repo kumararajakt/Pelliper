@@ -5,6 +5,7 @@ Platform.MenuBar {
     id: menuBarRoot
 
     signal newMessageRequested()
+    signal newViewerWindowRequested()
     signal addAccountRequested()
     signal settingsRequested()
     signal aboutRequested()
@@ -17,6 +18,12 @@ Platform.MenuBar {
             enabled: accountController.accountCount > 0
             shortcut: StandardKey.New
             onTriggered: menuBarRoot.newMessageRequested()
+        }
+        Platform.MenuItem {
+            text: qsTr("New &Viewer Window")
+            visible: accountController.accountCount > 0
+            enabled: accountController.accountCount > 0
+            onTriggered: menuBarRoot.newViewerWindowRequested()
         }
         Platform.MenuItem {
             text: qsTr("&Add Account…")
@@ -38,6 +45,11 @@ Platform.MenuBar {
 
     Platform.Menu {
         title: qsTr("&View")
+        Platform.MenuItem {
+            text: appSettings.sidebarCollapsed ? qsTr("Show &Folders") : qsTr("Hide &Folders")
+            onTriggered: appSettings.sidebarCollapsed = !appSettings.sidebarCollapsed
+        }
+        Platform.MenuSeparator {}
         Platform.Menu {
             title: qsTr("&Folder Modes")
             Platform.MenuItemGroup {

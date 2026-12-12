@@ -45,6 +45,7 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
     case HasChildrenRole: return it.hasChildren;
     case ExpandedRole: return it.expanded;
     case CollapseKeyRole: return it.collapseKey;
+    case FullPathRole: return it.fullPath;
     default: return {};
     }
 }
@@ -63,7 +64,8 @@ QHash<int, QByteArray> FolderModel::roleNames() const
         { DepthRole, "depth" },
         { HasChildrenRole, "hasChildren" },
         { ExpandedRole, "expanded" },
-        { CollapseKeyRole, "collapseKey" }
+        { CollapseKeyRole, "collapseKey" },
+        { FullPathRole, "fullPath" }
     };
 }
 
@@ -81,6 +83,16 @@ void FolderModel::setFolderMode(const QString &mode)
 void FolderModel::refresh()
 {
     m_listReqId = m_client->sendRequest(QStringLiteral("folder.list"));
+}
+
+void FolderModel::syncNow(qint64 accountId)
+{
+    QJsonObject params;
+    if (accountId > 0) {
+        params.insert(QStringLiteral("account_id"), accountId);
+    }
+    m_client->sendRequest(QStringLiteral("account.sync_now"), params);
+    refresh();
 }
 
 void FolderModel::markFolderRead(qint64 folderId)

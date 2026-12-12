@@ -43,7 +43,8 @@ public:
         DepthRole,
         HasChildrenRole,
         ExpandedRole,
-        CollapseKeyRole
+        CollapseKeyRole,
+        FullPathRole
     };
 
     explicit FolderModel(DaemonClient *client, QObject *parent = nullptr);
@@ -56,6 +57,7 @@ public:
     void setFolderMode(const QString &mode);
 
     Q_INVOKABLE void refresh();
+    Q_INVOKABLE void syncNow(qint64 accountId = 0);
     Q_INVOKABLE void markFolderRead(qint64 folderId);
     Q_INVOKABLE void createFolder(qint64 accountId, const QString &fullPath);
     Q_INVOKABLE void renameFolder(qint64 folderId, const QString &newPath);

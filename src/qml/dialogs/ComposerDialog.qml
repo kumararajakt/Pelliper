@@ -4,15 +4,18 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import com.pelliper.app
 
-Controls.Dialog {
+Controls.ApplicationWindow {
     id: composer
     title: qsTr("New Message")
-    modal: true
-    anchors.centerIn: Controls.Overlay.overlay
-    width: 660
-    height: 540
-    padding: Theme.largeSpacing
-    standardButtons: Controls.Dialog.NoButton
+    width: 700
+    height: 560
+    color: Theme.backgroundColor
+
+    function open() {
+        show()
+        raise()
+        requestActivate()
+    }
 
     property double accountId: 1
     property double draftId: 0
@@ -197,6 +200,7 @@ Controls.Dialog {
 
     ColumnLayout {
         anchors.fill: parent
+        anchors.margins: Theme.largeSpacing
         spacing: Theme.smallSpacing
 
         RowLayout {
@@ -451,6 +455,23 @@ Controls.Dialog {
                     composer.close()
                 }
             }
+        }
+    }
+
+    DropArea {
+        anchors.fill: parent
+        onDropped: (drop) => {
+            if (!drop.hasUrls) return
+            const next = composer.attachmentsList.slice()
+            for (let i = 0; i < drop.urls.length; ++i) {
+                const raw = drop.urls[i].toString()
+                if (!raw.startsWith("file://")) continue
+                const path = decodeURIComponent(raw.replace(/^file:\/\//, ""))
+                const name = path.split("/").pop()
+                next.push({ "filename": name, "local_path": path })
+            }
+            composer.attachmentsList = next
+            composer.markDirty()
         }
     }
 }

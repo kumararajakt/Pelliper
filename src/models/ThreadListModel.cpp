@@ -38,6 +38,7 @@ QVariant ThreadListModel::data(const QModelIndex &index, int role) const
     case HasAttachmentsRole: return it.hasAttachments;
     case BodySyncedRole: return it.bodySynced;
     case ThreadCountRole: return it.threadCount;
+    case DateGroupRole: return formatDateGroup(it.dateTs);
     default: return {};
     }
 }
@@ -57,7 +58,8 @@ QHash<int, QByteArray> ThreadListModel::roleNames() const
         { StarredRole, "starred" },
         { HasAttachmentsRole, "hasAttachments" },
         { BodySyncedRole, "bodySynced" },
-        { ThreadCountRole, "threadCount" }
+        { ThreadCountRole, "threadCount" },
+        { DateGroupRole, "dateGroup" }
     };
 }
 
@@ -320,6 +322,36 @@ QString ThreadListModel::formatTimestamp(qint64 epochSecs)
         return dt.toString(QStringLiteral("h:mm AP"));
     }
     return dt.toString(QStringLiteral("MMM d"));
+}
+
+QString ThreadListModel::formatDateGroup(qint64 epochSecs)
+{
+    if (epochSecs <= 0) {
+        return QStringLiteral("Earlier");
+    }
+    const QDate msgDate = QDateTime::fromSecsSinceEpoch(epochSecs).date();
+    const QDate today = QDate::currentDate();
+    const qint64 daysAgo = msgDate.daysTo(today);
+    if (daysAgo <= 0) {
+        return QStringLiteral("Today");
+    }
+    if (daysAgo == 1) {
+        return QStringLiteral("Yesterday");
+    }
+    if (daysAgo <= 7) {
+        return QStringLiteral("This week");
+    }
+    if (daysAgo <= 14) {
+        return QStringLiteral("Last week");
+    }
+    if (msgDate.year() == today.year() && msgDate.month() == today.month()) {
+        return QStringLiteral("This month");
+    }
+    const QDate lastMonth = today.addMonths(-1);
+    if (msgDate.year() == lastMonth.year() && msgDate.month() == lastMonth.month()) {
+        return QStringLiteral("Last month");
+    }
+    return QStringLiteral("Earlier");
 }
 
 QString ThreadListModel::extractSender(const QString &fromJson)

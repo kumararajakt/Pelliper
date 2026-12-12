@@ -31,6 +31,7 @@ class ThreadListModel : public QAbstractListModel
     Q_OBJECT
     Q_PROPERTY(bool searchingServer READ searchingServer NOTIFY searchingServerChanged)
     Q_PROPERTY(bool syncing READ syncing NOTIFY syncingChanged)
+    Q_PROPERTY(bool hasMore READ hasMore NOTIFY hasMoreChanged)
 
 public:
     enum Roles {
@@ -46,7 +47,8 @@ public:
         StarredRole,
         HasAttachmentsRole,
         BodySyncedRole,
-        ThreadCountRole
+        ThreadCountRole,
+        DateGroupRole
     };
 
     explicit ThreadListModel(DaemonClient *client, QObject *parent = nullptr);
@@ -57,6 +59,7 @@ public:
 
     bool searchingServer() const { return m_searchingServer; }
     bool syncing() const { return m_syncing; }
+    bool hasMore() const { return m_hasMore; }
 
     Q_INVOKABLE void search(const QString &query,
                               qint64 folderId = 0,
@@ -72,6 +75,7 @@ public:
 Q_SIGNALS:
     void searchingServerChanged();
     void syncingChanged();
+    void hasMoreChanged();
 
 private Q_SLOTS:
     void onResponse(int id, const QJsonObject &result, const QJsonObject &error);
@@ -79,6 +83,7 @@ private Q_SLOTS:
 
 private:
     static QString formatTimestamp(qint64 epochSecs);
+    static QString formatDateGroup(qint64 epochSecs);
     static QString extractSender(const QString &fromJson);
     static QString extractEmail(const QString &fromJson);
 

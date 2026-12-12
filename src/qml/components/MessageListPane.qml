@@ -18,6 +18,8 @@ ColumnLayout {
     property bool filterRead: false
     property bool filterHasAttachments: false
     property string sortOrder: "newest"
+    property var collapsedDateGroups: ({})
+    readonly property bool isCompact: appSettings.rowDensity === "compact"
     readonly property int currentFolderTotal: {
         void(folderModel.rowCount())
         return folderModel.totalCountFor(activeFolderId, activeFolderRole)
@@ -25,6 +27,24 @@ ColumnLayout {
     readonly property string currentFolderName: folderModel.folderNameFor(activeFolderId, activeFolderRole)
     signal openDrawerRequested()
     signal messageSelected(var accountId, var messageId, string senderName, string subject, string snippet)
+
+    function toggleDateGroup(grp) {
+        const next = Object.assign({}, collapsedDateGroups)
+        next[grp] = !next[grp]
+        collapsedDateGroups = next
+    }
+
+    function openInNewWindow(accId, msgId) {
+        const comp = Qt.createComponent("../windows/MessageWindow.qml")
+        if (comp.status === Component.Ready) {
+            comp.createObject(listPane, { "accountId": accId, "messageId": msgId })
+        }
+    }
+
+    function accountColor(accId) {
+        const palette = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"]
+        return palette[Math.abs(Number(accId) || 0) % palette.length]
+    }
 
     function toggleSelection(msgId) {
         selectAllFolderActive = false
@@ -201,6 +221,17 @@ ColumnLayout {
                 Controls.ToolTip.text: qsTr("Folders")
             }
 
+            Controls.ToolButton {
+                visible: !listPane.showDrawerButton
+                implicitWidth: 28
+                implicitHeight: 28
+                padding: 0
+                text: appSettings.sidebarCollapsed ? "▸" : "◂"
+                onClicked: appSettings.sidebarCollapsed = !appSettings.sidebarCollapsed
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: appSettings.sidebarCollapsed ? qsTr("Show Folders") : qsTr("Hide Folders")
+            }
+
             Rectangle {
                 id: searchBox
                 Layout.fillWidth: true
@@ -247,10 +278,26 @@ ColumnLayout {
                         onTextChanged: {
                             searchDebounce.restart()
                             serverSearchDebounce.restart()
+                            if (activeFocus) {
+                                if (text.length === 0) {
+                                    operatorPopup.open()
+                                } else {
+                                    operatorPopup.close()
+                                }
+                            }
                         }
                         onActiveFocusChanged: {
-                            if (activeFocus) {
+                            if (activeFocus && text.length === 0) {
                                 operatorPopup.open()
+                            } else if (!activeFocus) {
+                                operatorPopup.close()
+                            }
+                        }
+                        TapHandler {
+                            onTapped: {
+                                if (!operatorPopup.opened && (searchField.text.length === 0 || searchField.text.endsWith(" "))) {
+                                    operatorPopup.open()
+                                }
                             }
                         }
                         Keys.onEscapePressed: {
@@ -277,6 +324,42 @@ ColumnLayout {
                             font.pixelSize: 14
                         }
                         onClicked: searchField.text = ""
+                    }
+                }
+            }
+
+            Controls.ToolButton {
+                visible: searchField.text.trim().length > 0
+                implicitWidth: 28
+                implicitHeight: 28
+                padding: 0
+                text: "★"
+                onClicked: appSettings.addSavedSearch(searchField.text.trim(), searchField.text.trim())
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: qsTr("Pin Saved Search")
+            }
+
+            Controls.ToolButton {
+                id: syncBtn
+                implicitWidth: 28
+                implicitHeight: 28
+                padding: 0
+                onClicked: folderModel.syncNow(0)
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: threadListModel.syncing ? qsTr("Syncing…") : qsTr("Check for New Mail")
+                contentItem: Controls.Label {
+                    id: syncIconLabel
+                    text: "↻"
+                    font.pixelSize: 15
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    color: Theme.textColor
+                    RotationAnimator on rotation {
+                        from: 0
+                        to: 360
+                        duration: 900
+                        loops: Animation.Infinite
+                        running: threadListModel.syncing
                     }
                 }
             }
@@ -846,6 +929,56 @@ ColumnLayout {
             anchors.fill: parent
             clip: true
             model: threadListModel
+            section.property: appSettings.groupByDate ? "dateGroup" : ""
+            section.delegate: Rectangle {
+                width: messageList.width
+                height: 28
+                color: Theme.alternateBackgroundColor
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 6
+                    Controls.Label {
+                        text: listPane.collapsedDateGroups[section] ? "▸" : "▾"
+                        color: Theme.disabledTextColor
+                        font.pixelSize: 11
+                    }
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        text: section
+                        font.bold: true
+                        font.pointSize: Theme.smallFont.pointSize
+                        color: Theme.disabledTextColor
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: listPane.toggleDateGroup(section)
+                }
+            }
+            footer: ColumnLayout {
+                width: messageList.width
+                spacing: 4
+                Controls.Button {
+                    visible: searchField.text.trim().length > 0
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 8
+                    Layout.bottomMargin: 8
+                    text: threadListModel.searchingServer ? qsTr("Searching server…") : qsTr("Search further on server")
+                    enabled: !threadListModel.searchingServer
+                    onClicked: threadListModel.search(listPane.effectiveQuery(), listPane.activeFolderId, true, listPane.activeFolderRole)
+                }
+                Controls.Button {
+                    visible: threadListModel.hasMore && messageList.count > 0 && searchField.text.trim().length === 0
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 6
+                    Layout.bottomMargin: 10
+                    text: qsTr("Load older messages")
+                    onClicked: threadListModel.loadMore()
+                }
+            }
             property real savedContentY: 0
             property bool resetScrollOnNextReset: false
             onContentYChanged: {
@@ -880,13 +1013,28 @@ ColumnLayout {
             delegate: Controls.ItemDelegate {
                 id: msgDelegate
                 width: messageList.width
-                implicitHeight: msgDelegateCol.implicitHeight + 10
+                readonly property bool groupCollapsed: appSettings.groupByDate && !!listPane.collapsedDateGroups[model.dateGroup]
+                visible: !groupCollapsed
+                implicitHeight: visible ? (msgDelegateCol.implicitHeight + (listPane.isCompact ? 6 : 10)) : 0
                 highlighted: listPane.selectedIds.indexOf(model.messageId) >= 0 || model.messageId === listPane.selectedMessageId
+
+                Drag.active: dragArea.drag.active
+                Drag.dragType: Drag.Automatic
+                Drag.mimeData: { "text/plain": String(model.messageId) }
+
+                Keys.onReturnPressed: listPane.openInNewWindow(model.accountId, model.messageId)
+                Keys.onEnterPressed: listPane.openInNewWindow(model.accountId, model.messageId)
 
                 background: Rectangle {
                     color: msgDelegate.highlighted
                         ? Theme.highlightColor
                         : (msgDelegate.hovered ? Theme.hoverColor : "transparent")
+                    Rectangle {
+                        visible: accountController.accountCount > 1
+                        width: 3
+                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: 4; bottomMargin: 4 }
+                        color: listPane.accountColor(model.accountId)
+                    }
                 }
 
                 contentItem: Item {}
@@ -908,8 +1056,8 @@ ColumnLayout {
                         spacing: 12
 
                         Item {
-                            Layout.preferredWidth: 40
-                            Layout.preferredHeight: 40
+                            Layout.preferredWidth: listPane.isCompact ? 30 : 40
+                            Layout.preferredHeight: listPane.isCompact ? 30 : 40
                             Layout.alignment: Qt.AlignVCenter
 
                             Rectangle {
@@ -1029,14 +1177,15 @@ ColumnLayout {
                                 }
                             }
 
-                            // Line 3: Body Preview Snippet (toggleable in Settings, fills live once cached)
+                            // Line 3: Body Preview Snippet (toggleable in Settings, configurable 0-3 lines)
                             Controls.Label {
-                                visible: appSettings.showBodyPreview
+                                visible: appSettings.showBodyPreview && appSettings.previewLines > 0
                                 Layout.fillWidth: true
                                 text: model.snippet.replace(/[\r\n]+/g, " ").trim()
                                 color: msgDelegate.highlighted ? Theme.highlightedTextColor : Theme.textColor
                                 opacity: msgDelegate.highlighted ? 0.85 : 0.65
-                                maximumLineCount: 1
+                                maximumLineCount: Math.max(1, appSettings.previewLines)
+                                wrapMode: appSettings.previewLines > 1 ? Text.Wrap : Text.NoWrap
                                 elide: Text.ElideRight
                             }
                         }
@@ -1062,9 +1211,68 @@ ColumnLayout {
                     listPane.messageSelected(model.accountId, model.messageId, model.senderName, model.subject, model.snippet)
                 }
 
+                onDoubleClicked: {
+                    listPane.openInNewWindow(model.accountId, model.messageId)
+                }
+
+                MouseArea {
+                    id: dragArea
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton
+                    drag.target: dragDummy
+                    drag.threshold: 12
+                    propagateComposedEvents: true
+                    onPressed: (mouse) => { mouse.accepted = false }
+                    Item { id: dragDummy }
+                }
+
+                Controls.Menu {
+                    id: rowContextMenu
+                    Controls.MenuItem {
+                        text: qsTr("Open in New Window")
+                        onTriggered: listPane.openInNewWindow(model.accountId, model.messageId)
+                    }
+                    Controls.MenuItem {
+                        text: model.unread ? qsTr("Mark as Read") : qsTr("Mark as Unread")
+                        onTriggered: {
+                            messageController.toggleRead(model.messageId, model.unread)
+                            threadListModel.updateFlagsOptimistic(model.messageId, !model.unread, model.starred)
+                        }
+                    }
+                    Controls.MenuItem {
+                        text: model.starred ? qsTr("Remove Star") : qsTr("Star")
+                        onTriggered: {
+                            messageController.toggleStar(model.messageId, !model.starred)
+                            threadListModel.updateFlagsOptimistic(model.messageId, model.unread, !model.starred)
+                        }
+                    }
+                    Controls.MenuSeparator {}
+                    Controls.MenuItem {
+                        text: qsTr("Archive")
+                        onTriggered: {
+                            messageController.archiveMessage(model.messageId)
+                            threadListModel.removeMessageOptimistic(model.messageId)
+                        }
+                    }
+                    Controls.MenuItem {
+                        text: qsTr("Delete")
+                        onTriggered: {
+                            messageController.deleteMessage(model.messageId)
+                            threadListModel.removeMessageOptimistic(model.messageId)
+                        }
+                    }
+                    Controls.MenuItem {
+                        text: qsTr("Snooze for 1 Hour")
+                        onTriggered: {
+                            messageController.snoozeMessage(model.messageId, Math.floor(Date.now() / 1000) + 3600)
+                            threadListModel.removeMessageOptimistic(model.messageId)
+                        }
+                    }
+                }
+
                 TapHandler {
                     acceptedButtons: Qt.RightButton
-                    onTapped: listPane.toggleSelection(model.messageId)
+                    onTapped: rowContextMenu.popup()
                 }
             }
         }

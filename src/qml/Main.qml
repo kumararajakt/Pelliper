@@ -54,6 +54,16 @@ Controls.ApplicationWindow {
         composerDialog.openCompose(messageController.accountId)
     }
 
+    function openViewerWindow() {
+        const comp = Qt.createComponent("windows/ViewerWindow.qml")
+        if (comp.status === Component.Ready) {
+            comp.createObject(root, {
+                "selectedFolderId": root.selectedFolderId,
+                "selectedFolderRole": root.selectedFolderRole
+            })
+        }
+    }
+
     function isTextInputFocused() {
         const item = activeFocusItem
         return item && (item.toString().indexOf("TextField") >= 0
@@ -69,6 +79,7 @@ Controls.ApplicationWindow {
 
     AppMenuBar {
         onNewMessageRequested: composerDialog.openCompose(messageController.accountId)
+        onNewViewerWindowRequested: root.openViewerWindow()
         onAddAccountRequested: {
             accountSetupDialog.resetWizard()
             accountSetupDialog.open()

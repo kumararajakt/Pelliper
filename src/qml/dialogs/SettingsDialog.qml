@@ -172,6 +172,37 @@ Controls.Dialog {
                         }
 
                         Controls.Label {
+                            text: qsTr("Row Density:")
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        }
+                        Controls.ComboBox {
+                            model: [qsTr("Comfortable"), qsTr("Compact")]
+                            currentIndex: appSettings.rowDensity === "compact" ? 1 : 0
+                            onActivated: appSettings.rowDensity = (currentIndex === 1 ? "compact" : "comfortable")
+                        }
+
+                        Controls.Label {
+                            text: qsTr("Preview Lines:")
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        }
+                        Controls.SpinBox {
+                            from: 0
+                            to: 3
+                            value: appSettings.previewLines
+                            onValueModified: appSettings.previewLines = value
+                        }
+
+                        Controls.Label {
+                            text: qsTr("Date Grouping:")
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        }
+                        Controls.CheckBox {
+                            text: qsTr("Group messages by date (Today, Yesterday, …)")
+                            checked: appSettings.groupByDate
+                            onToggled: appSettings.groupByDate = checked
+                        }
+
+                        Controls.Label {
                             text: qsTr("Privacy:")
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                         }
