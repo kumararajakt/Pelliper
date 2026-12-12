@@ -5,6 +5,8 @@
 #include <QObject>
 #include <QString>
 
+class QTimer;
+
 class DaemonClient : public QObject
 {
     Q_OBJECT
@@ -31,15 +33,23 @@ private Q_SLOTS:
     void onDisconnected();
     void onReadyRead();
     void onErrorOccurred(QLocalSocket::LocalSocketError socketError);
+    void sendHeartbeatPing();
+    void onPongTimeout();
 
 private:
     QString socketPath() const;
+    QString resolveDaemonBinary() const;
     void trySpawnDaemon();
 
     QLocalSocket *m_socket = nullptr;
+    QTimer *m_pingTimer = nullptr;
+    QTimer *m_pongTimeoutTimer = nullptr;
     QByteArray m_readBuffer;
     bool m_connected = false;
     bool m_spawnAttempted = false;
+    bool m_restartingForUpdate = false;
     int m_nextId = 1;
+    int m_statusReqId = -1;
+    int m_pingReqId = -1;
     QString m_statusText = QStringLiteral("Connecting…");
 };

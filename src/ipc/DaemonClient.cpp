@@ -1,7 +1,9 @@
 #include "DaemonClient.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QProcess>
 #include <QStandardPaths>
@@ -10,11 +12,20 @@
 DaemonClient::DaemonClient(QObject *parent)
     : QObject(parent)
     , m_socket(new QLocalSocket(this))
+    , m_pingTimer(new QTimer(this))
+    , m_pongTimeoutTimer(new QTimer(this))
 {
     connect(m_socket, &QLocalSocket::connected, this, &DaemonClient::onConnected);
     connect(m_socket, &QLocalSocket::disconnected, this, &DaemonClient::onDisconnected);
     connect(m_socket, &QLocalSocket::readyRead, this, &DaemonClient::onReadyRead);
     connect(m_socket, &QLocalSocket::errorOccurred, this, &DaemonClient::onErrorOccurred);
+
+    m_pingTimer->setInterval(30000);
+    connect(m_pingTimer, &QTimer::timeout, this, &DaemonClient::sendHeartbeatPing);
+
+    m_pongTimeoutTimer->setSingleShot(true);
+    m_pongTimeoutTimer->setInterval(5000);
+    connect(m_pongTimeoutTimer, &QTimer::timeout, this, &DaemonClient::onPongTimeout);
 }
 
 bool DaemonClient::isConnected() const
@@ -31,6 +42,21 @@ QString DaemonClient::socketPath() const
 {
     const QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR", QDir::tempPath());
     return runtimeDir + QStringLiteral("/pelliper/daemon.sock");
+}
+
+QString DaemonClient::resolveDaemonBinary() const
+{
+    const QString envBin = qEnvironmentVariable("PELLIPER_DAEMON_BIN");
+    if (!envBin.isEmpty() && QFileInfo(envBin).isExecutable()) {
+        return envBin;
+    }
+
+    const QString siblingBin = QCoreApplication::applicationDirPath() + QStringLiteral("/pelliper-daemon");
+    if (QFileInfo(siblingBin).isExecutable()) {
+        return siblingBin;
+    }
+
+    return QStandardPaths::findExecutable(QStringLiteral("pelliper-daemon"));
 }
 
 void DaemonClient::connectToDaemon()
@@ -68,26 +94,40 @@ void DaemonClient::onConnected()
 {
     m_connected = true;
     m_spawnAttempted = false;
+    m_restartingForUpdate = false;
     m_statusText = QStringLiteral("Connected");
     Q_EMIT connectedChanged();
     Q_EMIT statusTextChanged();
-    sendRequest(QStringLiteral("daemon.status"));
+
+    m_statusReqId = sendRequest(QStringLiteral("daemon.status"));
+    m_pingTimer->start();
 }
 
 void DaemonClient::onDisconnected()
 {
+    m_pingTimer->stop();
+    m_pongTimeoutTimer->stop();
+    m_pingReqId = -1;
+    m_statusReqId = -1;
+
     if (m_connected) {
         m_connected = false;
         Q_EMIT connectedChanged();
     }
-    m_statusText = QStringLiteral("Disconnected");
+    m_statusText = m_restartingForUpdate
+        ? QStringLiteral("Restarting updated daemon…")
+        : QStringLiteral("Disconnected");
     Q_EMIT statusTextChanged();
 
-    QTimer::singleShot(2000, this, &DaemonClient::connectToDaemon);
+    QTimer::singleShot(m_restartingForUpdate ? 300 : 2000, this, &DaemonClient::connectToDaemon);
 }
 
 void DaemonClient::onErrorOccurred(QLocalSocket::LocalSocketError)
 {
+    m_pingTimer->stop();
+    m_pongTimeoutTimer->stop();
+    m_pingReqId = -1;
+
     if (!m_spawnAttempted) {
         m_spawnAttempted = true;
         trySpawnDaemon();
@@ -97,12 +137,28 @@ void DaemonClient::onErrorOccurred(QLocalSocket::LocalSocketError)
     QTimer::singleShot(1500, this, &DaemonClient::connectToDaemon);
 }
 
+void DaemonClient::sendHeartbeatPing()
+{
+    if (!m_connected || m_pingReqId != -1) {
+        return;
+    }
+    m_pingReqId = sendRequest(QStringLiteral("daemon.ping"));
+    if (m_pingReqId != -1) {
+        m_pongTimeoutTimer->start();
+    }
+}
+
+void DaemonClient::onPongTimeout()
+{
+    if (m_connected && m_pingReqId != -1) {
+        m_pingReqId = -1;
+        m_socket->abort();
+    }
+}
+
 void DaemonClient::trySpawnDaemon()
 {
-    QString bin = qEnvironmentVariable("PELLIPER_DAEMON_BIN");
-    if (bin.isEmpty()) {
-        bin = QStandardPaths::findExecutable(QStringLiteral("pelliper-daemon"));
-    }
+    const QString bin = resolveDaemonBinary();
     if (!bin.isEmpty()) {
         QProcess::startDetached(bin, {});
     }
@@ -128,10 +184,30 @@ void DaemonClient::onReadyRead()
         }
         const QJsonObject obj = doc.object();
         if (obj.contains(QStringLiteral("id"))) {
-            Q_EMIT responseReceived(
-                obj.value(QStringLiteral("id")).toInt(),
-                obj.value(QStringLiteral("result")).toObject(),
-                obj.value(QStringLiteral("error")).toObject());
+            const int respId = obj.value(QStringLiteral("id")).toInt();
+            const QJsonObject result = obj.value(QStringLiteral("result")).toObject();
+            const QJsonObject error = obj.value(QStringLiteral("error")).toObject();
+
+            if (respId == m_pingReqId) {
+                m_pingReqId = -1;
+                m_pongTimeoutTimer->stop();
+                continue;
+            }
+
+            if (respId == m_statusReqId) {
+                m_statusReqId = -1;
+                const qint64 runningMtime = result.value(QStringLiteral("exe_mtime_secs")).toInteger(0);
+                const QString bin = resolveDaemonBinary();
+                if (runningMtime > 0 && !bin.isEmpty()) {
+                    const qint64 diskMtime = QFileInfo(bin).lastModified().toSecsSinceEpoch();
+                    if (diskMtime > runningMtime && !m_restartingForUpdate) {
+                        m_restartingForUpdate = true;
+                        sendRequest(QStringLiteral("daemon.shutdown"));
+                    }
+                }
+            }
+
+            Q_EMIT responseReceived(respId, result, error);
         } else if (obj.contains(QStringLiteral("method"))) {
             Q_EMIT notificationReceived(
                 obj.value(QStringLiteral("method")).toString(),
