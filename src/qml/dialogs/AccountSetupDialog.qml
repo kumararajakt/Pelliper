@@ -189,41 +189,72 @@ Controls.Dialog {
                 rowSpacing: Theme.smallSpacing
 
                 Controls.Label {
+                    text: qsTr("Protocol:")
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                }
+                Controls.ComboBox {
+                    id: protocolCombo
+                    Layout.fillWidth: true
+                    model: [qsTr("IMAP / SMTP"), qsTr("JMAP (Fastmail / Stalwart)")]
+                    currentIndex: 0
+                }
+
+                Controls.Label {
+                    visible: protocolCombo.currentIndex === 1
+                    text: qsTr("JMAP URL:")
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                }
+                Controls.TextField {
+                    id: jmapUrlField
+                    visible: protocolCombo.currentIndex === 1
+                    Layout.fillWidth: true
+                    placeholderText: "https://api.fastmail.com/jmap/session"
+                }
+
+                Controls.Label {
+                    visible: protocolCombo.currentIndex === 0
                     text: qsTr("IMAP Host:")
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 }
                 Controls.TextField {
                     id: imapHostField
+                    visible: protocolCombo.currentIndex === 0
                     Layout.fillWidth: true
                     placeholderText: "imap.example.com"
                 }
 
                 Controls.Label {
+                    visible: protocolCombo.currentIndex === 0
                     text: qsTr("IMAP Port:")
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 }
                 Controls.TextField {
                     id: imapPortField
+                    visible: protocolCombo.currentIndex === 0
                     Layout.fillWidth: true
                     text: "993"
                 }
 
                 Controls.Label {
+                    visible: protocolCombo.currentIndex === 0
                     text: qsTr("SMTP Host:")
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 }
                 Controls.TextField {
                     id: smtpHostField
+                    visible: protocolCombo.currentIndex === 0
                     Layout.fillWidth: true
                     placeholderText: "smtp.example.com"
                 }
 
                 Controls.Label {
+                    visible: protocolCombo.currentIndex === 0
                     text: qsTr("SMTP Port:")
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 }
                 Controls.TextField {
                     id: smtpPortField
+                    visible: protocolCombo.currentIndex === 0
                     Layout.fillWidth: true
                     text: "465"
                 }
@@ -235,8 +266,14 @@ Controls.Dialog {
                 Controls.ComboBox {
                     id: authCombo
                     Layout.fillWidth: true
-                    model: ["Password", "OAuth2"]
-                    onCurrentIndexChanged: wizard.authType = (currentIndex === 1 ? "oauth2" : "password")
+                    model: protocolCombo.currentIndex === 1 ? ["API Token (Bearer)", "Password (Basic)"] : ["Password", "OAuth2"]
+                    onCurrentIndexChanged: {
+                        if (protocolCombo.currentIndex === 1) {
+                            wizard.authType = (currentIndex === 0 ? "bearer" : "password")
+                        } else {
+                            wizard.authType = (currentIndex === 1 ? "oauth2" : "password")
+                        }
+                    }
                 }
             }
         }
@@ -333,6 +370,8 @@ Controls.Dialog {
                         accountController.testAndAddAccount({
                             "email": emailField.text.trim(),
                             "display_name": "",
+                            "protocol": protocolCombo.currentIndex === 1 ? "jmap" : "imap",
+                            "jmap_url": jmapUrlField.text.trim(),
                             "imap_host": imapHostField.text.trim(),
                             "imap_port": parseInt(imapPortField.text) || 993,
                             "imap_tls": "tls",
