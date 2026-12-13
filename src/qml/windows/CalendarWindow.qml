@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import Qt.labs.platform as Platform
 import com.pelliper.calendar
 
 Controls.ApplicationWindow {
@@ -10,6 +11,82 @@ Controls.ApplicationWindow {
     visible: true
     color: Theme.backgroundColor
     title: qsTr("Calendar")
+
+    Platform.MenuBar {
+        Platform.Menu {
+            title: qsTr("&File")
+            Platform.MenuItem {
+                text: qsTr("&New Event…")
+                shortcut: StandardKey.New
+                onTriggered: newEventPopup.open()
+            }
+            Platform.MenuItem {
+                text: qsTr("New &Calendar…")
+                onTriggered: addCalPopup.open()
+            }
+            Platform.MenuSeparator {}
+            Platform.MenuItem {
+                text: qsTr("&Quit")
+                role: Platform.MenuItem.QuitRole
+                shortcut: StandardKey.Quit
+                onTriggered: Qt.quit()
+            }
+        }
+
+        Platform.Menu {
+            title: qsTr("&View")
+            Platform.MenuItemGroup {
+                id: calViewModeGroup
+            }
+            Platform.MenuItem {
+                text: qsTr("&Day")
+                checkable: true
+                checked: calWin.viewMode === "day"
+                group: calViewModeGroup
+                shortcut: "Ctrl+1"
+                onTriggered: calWin.viewMode = "day"
+            }
+            Platform.MenuItem {
+                text: qsTr("&Week")
+                checkable: true
+                checked: calWin.viewMode === "week"
+                group: calViewModeGroup
+                shortcut: "Ctrl+2"
+                onTriggered: calWin.viewMode = "week"
+            }
+            Platform.MenuItem {
+                text: qsTr("&Month")
+                checkable: true
+                checked: calWin.viewMode === "month"
+                group: calViewModeGroup
+                shortcut: "Ctrl+3"
+                onTriggered: calWin.viewMode = "month"
+            }
+            Platform.MenuItem {
+                text: qsTr("&Year")
+                checkable: true
+                checked: calWin.viewMode === "year"
+                group: calViewModeGroup
+                shortcut: "Ctrl+4"
+                onTriggered: calWin.viewMode = "year"
+            }
+            Platform.MenuSeparator {}
+            Platform.MenuItem {
+                text: qsTr("Go to &Today")
+                shortcut: "Ctrl+T"
+                onTriggered: calWin.goToday()
+            }
+        }
+
+        Platform.Menu {
+            title: qsTr("&Help")
+            Platform.MenuItem {
+                text: qsTr("&About Calendar")
+                role: Platform.MenuItem.AboutRole
+                onTriggered: aboutCalDialog.open()
+            }
+        }
+    }
 
     property int viewYear: new Date().getFullYear()
     property int viewMonth: new Date().getMonth() // 0-11
@@ -980,6 +1057,109 @@ Controls.ApplicationWindow {
                         calUser.text = ""
                         calPass.text = ""
                         addCalPopup.close()
+                    }
+                }
+            }
+        }
+    }
+
+    Controls.Dialog {
+        id: aboutCalDialog
+        modal: true
+        anchors.centerIn: Controls.Overlay.overlay
+        width: 310
+        height: 330
+        padding: 0
+        header: null
+        footer: null
+        standardButtons: Controls.Dialog.NoButton
+
+        background: Rectangle {
+            radius: 14
+            color: Theme.baseColor
+            border.width: 1
+            border.color: Theme.separatorColor
+        }
+
+        contentItem: Item {
+            anchors.fill: parent
+
+            Controls.ToolButton {
+                id: aboutCloseBtn
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    topMargin: 12
+                    leftMargin: 12
+                }
+                width: 24
+                height: 24
+                padding: 0
+                onClicked: aboutCalDialog.close()
+
+                background: Rectangle {
+                    radius: 12
+                    color: aboutCloseBtn.hovered
+                        ? (Theme.isDark ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.14))
+                        : (Theme.isDark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.08))
+                    border.width: 1
+                    border.color: Theme.separatorColor
+                }
+
+                contentItem: Controls.Label {
+                    text: "×"
+                    color: Theme.textColor
+                    font.pixelSize: 15
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                width: parent.width - 48
+                spacing: 12
+
+                Image {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 92
+                    Layout.preferredHeight: 92
+                    sourceSize.width: 184
+                    sourceSize.height: 184
+                    source: "qrc:/icons/pelliper-calendar.svg"
+                    fillMode: Image.PreserveAspectFit
+                }
+
+                Controls.Label {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 4
+                    text: qsTr("Calendar")
+                    color: Theme.textColor
+                    font.bold: true
+                    font.pixelSize: 22
+                }
+
+                Controls.Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Independent Qt calendar app backed by pelliper-daemon.")
+                    color: Theme.disabledTextColor
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: 13
+                }
+
+                Controls.Label {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 6
+                    text: "https://github.com/kumararajakt/Pelliper"
+                    color: Theme.linkColor
+                    font.underline: true
+                    font.pixelSize: 14
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Qt.openUrlExternally("https://github.com/kumararajakt/Pelliper")
                     }
                 }
             }
