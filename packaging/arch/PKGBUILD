@@ -10,7 +10,7 @@ else
     pkgdesc="Independent pure Qt 6 email client backed by pelliper-daemon"
     conflicts=('pelliper-kirigami')
 fi
-pkgver=0.1.0
+pkgver=0.1.6
 pkgrel=1
 arch=('x86_64')
 url="https://github.com/kumararajakt/pelliper"

@@ -54,6 +54,11 @@ jobs:
 
       - name: Set up non-root builder user
         run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG_VER="${GITHUB_REF_NAME#v}"
+            TAG_VER="${TAG_VER//-/_}"
+            sed -i "s/^pkgver=.*/pkgver=${TAG_VER}/" packaging/arch/PKGBUILD
+          fi
           id -u builder >/dev/null 2>&1 || useradd -m builder
           mkdir -p /tmp/arch-pkg
           chown -R builder:builder /tmp/arch-pkg packaging/arch
