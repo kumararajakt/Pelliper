@@ -17,6 +17,7 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("Pelliper"));
     QCoreApplication::setApplicationName(QStringLiteral("pelliper-calendar"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("Calendar"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QGuiApplication::setDesktopFileName(QStringLiteral("com.pelliper.Calendar"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("x-office-calendar"),

@@ -39,6 +39,28 @@ Kirigami.ApplicationWindow {
         composerDialog.openCompose(messageController.accountId)
     }
 
+    function openMailto(to, subject, body) {
+        composerDialog.openEditAsNew(messageController.accountId, to || "", "", subject || "", body || "")
+    }
+
+    function openViewerWindow() {
+        const comp = Qt.createComponent("windows/ViewerWindow.qml")
+        if (comp.status === Component.Ready) {
+            comp.createObject(root, {
+                "selectedFolderId": root.selectedFolderId,
+                "selectedFolderRole": root.selectedFolderRole
+            })
+        }
+    }
+
+    function openCalendarWindow() {
+        appSettings.launchCalendarApp()
+    }
+
+    function openContactsWindow() {
+        appSettings.launchContactsApp()
+    }
+
     function isTextInputFocused() {
         const item = activeFocusItem
         return item && (item.toString().indexOf("TextField") >= 0 || item.toString().indexOf("TextArea") >= 0 || item.toString().indexOf("SearchField") >= 0)
@@ -46,12 +68,19 @@ Kirigami.ApplicationWindow {
 
     onClosing: (close) => {
         saveWindowState()
-        close.accepted = false
-        root.hide()
+        if (appSettings.closeToTray) {
+            close.accepted = false
+            root.hide()
+        } else {
+            Qt.quit()
+        }
     }
 
     menuBar: AppMenuBar {
         onNewMessageRequested: composerDialog.openCompose(messageController.accountId)
+        onNewViewerWindowRequested: root.openViewerWindow()
+        onCalendarRequested: root.openCalendarWindow()
+        onContactsRequested: root.openContactsWindow()
         onAddAccountRequested: {
             accountSetupDialog.resetWizard()
             accountSetupDialog.open()
@@ -66,10 +95,10 @@ Kirigami.ApplicationWindow {
 
     ComposerDialog {
         id: composerDialog
-        onSendRequested: (accountId, to, cc, bcc, subject, body, attachments) => {
-            const delay = appSettings.undoSendSecs
+        onSendRequested: (accountId, to, cc, bcc, subject, body, attachments, identityId, sendAfter, requestReadReceipt, pgpSign, pgpEncrypt) => {
+            const delay = sendAfter > 0 ? 0 : appSettings.undoSendSecs
             if (delay <= 0) {
-                messageController.sendMessage(accountId, to, cc, bcc, subject, body, attachments)
+                messageController.sendMessage(accountId, to, cc, bcc, subject, body, attachments, identityId, sendAfter, requestReadReceipt, pgpSign, pgpEncrypt)
                 return
             }
             undoSendTimer.pendingPayload = {
@@ -79,7 +108,12 @@ Kirigami.ApplicationWindow {
                 "bcc": bcc,
                 "subject": subject,
                 "body": body,
-                "attachments": attachments
+                "attachments": attachments,
+                "identityId": identityId,
+                "sendAfter": sendAfter,
+                "requestReadReceipt": requestReadReceipt,
+                "pgpSign": pgpSign,
+                "pgpEncrypt": pgpEncrypt
             }
             undoSendTimer.interval = delay * 1000
             undoSendTimer.restart()
@@ -104,7 +138,7 @@ Kirigami.ApplicationWindow {
             if (pendingPayload) {
                 const p = pendingPayload
                 pendingPayload = null
-                messageController.sendMessage(p.accountId, p.to, p.cc, p.bcc, p.subject, p.body, p.attachments)
+                messageController.sendMessage(p.accountId, p.to, p.cc, p.bcc, p.subject, p.body, p.attachments, p.identityId, p.sendAfter, p.requestReadReceipt, p.pgpSign, p.pgpEncrypt)
             }
         }
     }
@@ -240,6 +274,11 @@ Kirigami.ApplicationWindow {
             selectedFolderId: root.selectedFolderId
             selectedFolderRole: root.selectedFolderRole
             mobileShowingMessage: root.mobileShowingMessage
+            onFolderSelected: (folderId, folderName, folderRole) => {
+                root.selectedFolderId = folderId
+                root.selectedFolderRole = folderRole
+                threadListModel.search("", folderId, false, folderRole)
+            }
             onOpenDrawerRequested: folderDrawer.open()
             onMessageListRequested: root.mobileShowingMessage = false
             onMessageOpened: {
@@ -273,6 +312,14 @@ Kirigami.ApplicationWindow {
                 messageController.textPlain,
                 messageController.attachments
             )
+            onEditAsNewRequested: composerDialog.openEditAsNew(
+                messageController.accountId,
+                messageController.toText,
+                messageController.ccText,
+                messageController.subject,
+                messageController.textPlain
+            )
+            onComposeToRequested: (address) => composerDialog.openCompose(messageController.accountId, address)
         }
     }
 

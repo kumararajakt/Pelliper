@@ -1,5 +1,5 @@
 [Desktop Entry]
-Name=Pelliper Calendar
+Name=Calendar
 GenericName=Calendar
 Comment=Standalone Qt calendar app backed by pelliper-daemon
 Exec=pelliper-calendar %f

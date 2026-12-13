@@ -11,7 +11,7 @@ Window {
     minimumWidth: 760
     minimumHeight: 500
     visible: true
-    title: qsTr("Pelliper — Contacts")
+    title: qsTr("Contacts")
     color: Theme.backgroundColor
 
     property int selectedBookId: 0 // 0 = All Contacts

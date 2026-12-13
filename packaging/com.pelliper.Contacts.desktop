@@ -1,5 +1,5 @@
 [Desktop Entry]
-Name=Pelliper Contacts
+Name=Contacts
 GenericName=Contacts
 Comment=Standalone Qt contacts app backed by pelliper-daemon
 Exec=pelliper-contacts %f

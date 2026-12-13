@@ -5,6 +5,9 @@ Controls.MenuBar {
     id: menuBarRoot
 
     signal newMessageRequested()
+    signal newViewerWindowRequested()
+    signal calendarRequested()
+    signal contactsRequested()
     signal addAccountRequested()
     signal settingsRequested()
     signal aboutRequested()
@@ -17,6 +20,13 @@ Controls.MenuBar {
             visible: accountController.accountCount > 0
             enabled: accountController.accountCount > 0
             onTriggered: menuBarRoot.newMessageRequested()
+        }
+        Controls.MenuItem {
+            text: i18n("New &Viewer Window")
+            icon.name: "window-new"
+            visible: accountController.accountCount > 0
+            enabled: accountController.accountCount > 0
+            onTriggered: menuBarRoot.newViewerWindowRequested()
         }
         Controls.MenuItem {
             text: i18n("&Add Account…")
@@ -38,6 +48,21 @@ Controls.MenuBar {
 
     Controls.Menu {
         title: i18n("&View")
+        Controls.MenuItem {
+            text: appSettings.sidebarCollapsed ? i18n("Show &Folders") : i18n("Hide &Folders")
+            onTriggered: appSettings.sidebarCollapsed = !appSettings.sidebarCollapsed
+        }
+        Controls.MenuItem {
+            text: i18n("&Calendar…")
+            icon.name: "view-calendar"
+            onTriggered: menuBarRoot.calendarRequested()
+        }
+        Controls.MenuItem {
+            text: i18n("C&ontacts…")
+            icon.name: "view-pim-contacts"
+            onTriggered: menuBarRoot.contactsRequested()
+        }
+        Controls.MenuSeparator {}
         Controls.Menu {
             title: i18n("&Folder Modes")
             Controls.ActionGroup {

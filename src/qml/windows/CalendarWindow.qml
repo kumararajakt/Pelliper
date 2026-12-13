@@ -9,7 +9,7 @@ Controls.ApplicationWindow {
     height: 680
     visible: true
     color: Theme.backgroundColor
-    title: qsTr("Pelliper — Calendar")
+    title: qsTr("Calendar")
 
     property int viewYear: new Date().getFullYear()
     property int viewMonth: new Date().getMonth() // 0-11

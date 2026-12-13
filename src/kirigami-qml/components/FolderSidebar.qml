@@ -1,17 +1,53 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
+import com.pelliper.app
 
 Rectangle {
     id: sidebar
-    color: Kirigami.Theme.alternateBackgroundColor
+    color: Theme.alternateBackgroundColor
 
     property double selectedFolderId: 0
     property string selectedFolderRole: "inbox"
     property double dialogTargetId: 0
     property string dialogMode: "" // "create" | "rename"
+    property string folderFilterText: ""
     signal folderSelected(var folderId, string folderName, string folderRole)
+    signal savedSearchSelected(string query)
+
+    function accountHasError(accId) {
+        if (!accId || accId <= 0) return ""
+        const list = accountController.accounts
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].id === accId && list[i].last_error && list[i].last_error.length > 0) {
+                return list[i].last_error
+            }
+        }
+        return ""
+    }
+
+    function folderIconSvg(role, colorStr) {
+        const c = encodeURIComponent(colorStr.toString())
+        let path = ""
+        if (role === "inbox") {
+            path = "<path d='M3 5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5zm1.5 0v4h2.2l.8 1.5h1L9.3 9h2.2V5h-7z' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linejoin='round'/>"
+        } else if (role === "important") {
+            path = "<path d='M8 2.2l1.7 3.5 3.8.5-2.7 2.7.6 3.8L8 10.9l-3.4 1.8.6-3.8-2.7-2.7 3.8-.5z' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linejoin='round'/>"
+        } else if (role === "drafts") {
+            path = "<path d='M11.5 2.5l2 2-7.5 7.5H4v-2l7.5-7.5zM3 13.5h10' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else if (role === "sent") {
+            path = "<path d='M13.5 2.5L2.5 7l4.2 1.8L8.5 13l5-10.5zM6.7 8.8l3.5-3.5' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else if (role === "archive") {
+            path = "<path d='M2.5 3.5h11v2.5h-11V3.5zm1 2.5v6.5h9V6M6.5 8.5h3' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else if (role === "spam") {
+            path = "<path d='M5.5 2.5h5l3 3v5l-3 3h-5l-3-3v-5l3-3zM8 5.2v3.3M8 10.6v.4' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else if (role === "trash") {
+            path = "<path d='M3.5 4.5h9M6 4.5V3h4v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>"
+        } else {
+            path = "<path d='M2.5 4.5a1 1 0 0 1 1-1h3l1.2 1.5h4.8a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-7.5z' fill='none' stroke='" + c + "' stroke-width='1.3' stroke-linejoin='round'/>"
+        }
+        return "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>" + path + "</svg>"
+    }
 
     Connections {
         target: folderModel
@@ -34,11 +70,13 @@ Rectangle {
         }
     }
 
-    Kirigami.Dialog {
+    Controls.Dialog {
         id: folderNameDialog
         title: sidebar.dialogMode === "rename" ? i18n("Rename Folder") : i18n("New Folder")
-        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
-        padding: Kirigami.Units.largeSpacing
+        modal: true
+        anchors.centerIn: Controls.Overlay.overlay
+        standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
+        padding: Theme.largeSpacing
         onAccepted: {
             if (sidebar.dialogMode === "rename") {
                 folderModel.renameFolder(sidebar.dialogTargetId, folderNameInput.text)
@@ -57,6 +95,22 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: filterField.implicitHeight + Theme.smallSpacing * 2
+
+            Controls.TextField {
+                id: filterField
+                anchors {
+                    fill: parent
+                    margins: Theme.smallSpacing
+                }
+                placeholderText: i18n("Filter folders…")
+                text: sidebar.folderFilterText
+                onTextChanged: sidebar.folderFilterText = text
+            }
+        }
+
         ListView {
             id: folderList
             Layout.fillWidth: true
@@ -69,57 +123,112 @@ Rectangle {
             }
 
             delegate: Controls.ItemDelegate {
+                id: folderDelegate
                 width: folderList.width
-                rightPadding: folderScrollBar.visible ? folderScrollBar.width + Kirigami.Units.smallSpacing : Kirigami.Units.smallSpacing
-                highlighted: !model.isHeader && ((model.folderId > 0 && model.folderId === sidebar.selectedFolderId) || (model.isUnified && model.folderRole === sidebar.selectedFolderRole && sidebar.selectedFolderId === 0))
+                readonly property bool matchesFilter: sidebar.folderFilterText.trim().length === 0
+                    || model.isHeader
+                    || model.name.toLowerCase().indexOf(sidebar.folderFilterText.trim().toLowerCase()) >= 0
+                readonly property bool isHiddenFolder: !model.isHeader && (model.fullPath || "").length > 0 && appSettings.isFolderHidden(model.fullPath)
+                visible: matchesFilter && !isHiddenFolder
+                implicitHeight: visible ? (folderRow.implicitHeight + Theme.mediumSpacing * 2) : 0
+                highlighted: !model.isHeader && ((model.folderId > 0 && model.folderId === sidebar.selectedFolderId)
+                    || (model.isUnified && model.folderRole === sidebar.selectedFolderRole && sidebar.selectedFolderId === 0))
                 Controls.ToolTip.visible: hovered && folderNameLabel.truncated
                 Controls.ToolTip.text: model.name
                 Controls.ToolTip.delay: 400
 
-                contentItem: RowLayout {
-                    spacing: Kirigami.Units.smallSpacing
+                background: Rectangle {
+                    color: folderDelegate.highlighted
+                        ? Theme.highlightColor
+                        : (folderDelegate.hovered && !model.isHeader ? Theme.hoverColor : "transparent")
+                }
+
+                contentItem: Item {}
+
+                RowLayout {
+                    id: folderRow
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        leftMargin: Theme.largeSpacing
+                        rightMargin: folderScrollBar.visible ? folderScrollBar.width + Theme.largeSpacing : Theme.largeSpacing
+                    }
+                    spacing: Theme.smallSpacing
                     Item {
                         visible: !model.isHeader && (model.depth > 0 || !model.isUnified)
-                        Layout.preferredWidth: (model.depth + (model.isUnified ? 0 : 1)) * Kirigami.Units.largeSpacing
+                        Layout.preferredWidth: (model.depth + (model.isUnified ? 0 : 1)) * Theme.largeSpacing
                     }
                     Controls.ToolButton {
-                        visible: model.hasChildren
-                        implicitWidth: Kirigami.Units.iconSizes.small + 4
-                        implicitHeight: Kirigami.Units.iconSizes.small + 4
+                        visible: !model.isHeader || model.hasChildren
+                        enabled: model.hasChildren
+                        opacity: model.hasChildren ? 1.0 : 0.0
+                        implicitWidth: Theme.iconSizeSmall
+                        implicitHeight: Theme.iconSizeSmall
                         padding: 0
-                        icon.name: model.expanded ? "arrow-down" : "arrow-right"
+                        flat: true
+                        contentItem: Controls.Label {
+                            text: model.expanded ? "▾" : "▸"
+                            color: folderDelegate.highlighted ? Theme.highlightedTextColor : Theme.textColor
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            font.pixelSize: 12
+                        }
                         onClicked: folderModel.toggleCollapsed(model.collapseKey)
                     }
-                    Kirigami.Icon {
+                    Image {
                         visible: !model.isHeader
-                        source: model.iconName
-                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                        Layout.preferredWidth: Theme.iconSizeSmall
+                        Layout.preferredHeight: Theme.iconSizeSmall
+                        sourceSize.width: 32
+                        sourceSize.height: 32
+                        source: sidebar.folderIconSvg(
+                            model.folderRole,
+                            folderDelegate.highlighted ? Theme.highlightedTextColor : Theme.textColor
+                        )
                     }
                     Controls.Label {
                         id: folderNameLabel
                         Layout.fillWidth: true
                         text: model.name
+                        color: folderDelegate.highlighted ? Theme.highlightedTextColor : Theme.textColor
                         font.bold: model.isHeader || model.unreadCount > 0
-                        opacity: model.isHeader ? 0.75 : 1.0
+                        opacity: model.isHeader ? 0.7 : 1.0
                         elide: Text.ElideRight
+                    }
+                    Rectangle {
+                        visible: model.isHeader && sidebar.accountHasError(model.accountId).length > 0
+                        radius: height / 2
+                        implicitWidth: 18
+                        implicitHeight: 18
+                        color: Theme.negativeTextColor
+                        Controls.ToolTip.visible: errHover.hovered
+                        Controls.ToolTip.text: sidebar.accountHasError(model.accountId)
+                        HoverHandler { id: errHover }
+                        Controls.Label {
+                            anchors.centerIn: parent
+                            text: "!"
+                            color: "#ffffff"
+                            font.bold: true
+                            font.pointSize: Theme.smallFont.pointSize
+                        }
                     }
                     Rectangle {
                         visible: !model.isHeader && model.unreadCount > 0
                         radius: height / 2
                         implicitHeight: unreadBadgeLabel.implicitHeight + 4
                         implicitWidth: Math.max(implicitHeight, unreadBadgeLabel.implicitWidth + 12)
-                        color: highlighted
-                            ? Qt.rgba(1, 1, 1, 0.22)
-                            : Kirigami.Theme.highlightColor
+                        color: folderDelegate.highlighted
+                            ? Qt.rgba(1, 1, 1, 0.25)
+                            : Theme.highlightColor
 
                         Controls.Label {
                             id: unreadBadgeLabel
                             anchors.centerIn: parent
                             text: model.unreadCount
                             font.bold: true
-                            font.pointSize: Kirigami.Theme.smallFont.pointSize
-                            color: Kirigami.Theme.highlightedTextColor
+                            font.pointSize: Theme.smallFont.pointSize
+                            color: Theme.highlightedTextColor
                         }
                     }
                 }
@@ -170,6 +279,11 @@ Rectangle {
                         onTriggered: folderModel.deleteFolder(model.folderId)
                     }
                     Controls.MenuItem {
+                        text: i18n("Hide Folder")
+                        enabled: model.folderId > 0 && (model.fullPath || "").length > 0
+                        onTriggered: appSettings.toggleFolderHidden(model.fullPath)
+                    }
+                    Controls.MenuItem {
                         visible: model.folderRole === "trash" || model.folderRole === "spam"
                         text: model.folderRole === "trash" ? i18n("Empty Trash") : i18n("Empty Spam")
                         enabled: model.folderId > 0
@@ -180,6 +294,77 @@ Rectangle {
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     onTapped: if (!model.isHeader && model.folderId > 0) folderContextMenu.popup()
+                }
+
+                Timer {
+                    id: springExpandTimer
+                    interval: 600
+                    onTriggered: {
+                        if (model.hasChildren && !model.expanded) {
+                            folderModel.toggleCollapsed(model.collapseKey)
+                        }
+                    }
+                }
+
+                DropArea {
+                    anchors.fill: parent
+                    onEntered: (drag) => {
+                        if (model.hasChildren && !model.expanded) {
+                            springExpandTimer.restart()
+                        }
+                    }
+                    onExited: springExpandTimer.stop()
+                    onDropped: (drop) => {
+                        springExpandTimer.stop()
+                        if (!model.isHeader && model.folderId > 0 && drop.hasText) {
+                            const msgId = Number(drop.text)
+                            if (msgId > 0) {
+                                messageController.moveMessage(msgId, model.folderId)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pinned Saved Searches
+        ColumnLayout {
+            visible: appSettings.savedSearches.length > 0
+            Layout.fillWidth: true
+            spacing: 2
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 1
+                color: Theme.separatorColor
+            }
+
+            Controls.Label {
+                Layout.leftMargin: Theme.largeSpacing
+                Layout.topMargin: Theme.smallSpacing
+                text: i18n("Saved Searches")
+                font.bold: true
+                font.pointSize: Theme.smallFont.pointSize
+                color: Theme.disabledTextColor
+            }
+
+            Repeater {
+                model: appSettings.savedSearches
+                delegate: RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.smallSpacing
+                    Layout.rightMargin: Theme.smallSpacing
+                    spacing: 2
+
+                    Controls.ItemDelegate {
+                        Layout.fillWidth: true
+                        text: "★ " + (modelData.name || modelData.query)
+                        onClicked: sidebar.savedSearchSelected(modelData.query)
+                    }
+                    Controls.ToolButton {
+                        text: "×"
+                        onClicked: appSettings.removeSavedSearch(index)
+                    }
                 }
             }
         }

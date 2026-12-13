@@ -1,17 +1,23 @@
 import QtQuick
 import QtWebEngine
-import org.kde.kirigami as Kirigami
+import com.pelliper.app
 
 Item {
     id: webRoot
 
-    readonly property bool isDarkTheme: Kirigami.Theme.backgroundColor.hslLightness < 0.5
+    readonly property bool isDarkTheme: Theme.backgroundColor.hslLightness < 0.5
     property string htmlContent: ""
     property bool richText: true
+    property bool allowRemoteImages: false
+    property bool forceOriginalColors: false
+    readonly property bool hasRemoteImages: /(<img\b[^>]*\bsrc\s*=\s*["']?\s*https?:\/\/|url\(\s*["']?\s*https?:\/\/)/i.test(htmlContent || "")
 
     function reloadHtml() {
         const body = htmlContent || ""
-        const wrapped = "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
+        const csp = allowRemoteImages
+            ? ""
+            : "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data: file: pelliper-cid:;\">"
+        const wrapped = "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" + csp
             + "<style>html,body{background:#ffffff;color:#1b2420;margin:0;padding:12px;"
             + "font-family:system-ui,-apple-system,sans-serif;overflow-wrap:break-word;}"
             + "img{max-width:100%;height:auto;}</style></head><body>"
@@ -20,15 +26,16 @@ Item {
     }
 
     onHtmlContentChanged: reloadHtml()
+    onAllowRemoteImagesChanged: reloadHtml()
     Component.onCompleted: reloadHtml()
 
     WebEngineView {
         id: webView
         anchors.fill: parent
-        backgroundColor: webRoot.isDarkTheme ? Kirigami.Theme.backgroundColor : "#ffffff"
-        settings.forceDarkMode: webRoot.isDarkTheme
+        backgroundColor: (webRoot.isDarkTheme && !webRoot.forceOriginalColors) ? Theme.backgroundColor : "#ffffff"
+        settings.forceDarkMode: webRoot.isDarkTheme && !webRoot.forceOriginalColors
         settings.javascriptEnabled: false
-        settings.localContentCanAccessRemoteUrls: true
+        settings.localContentCanAccessRemoteUrls: webRoot.allowRemoteImages
         settings.localContentCanAccessFileUrls: true
 
         onNavigationRequested: (request) => {

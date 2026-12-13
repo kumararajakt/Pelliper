@@ -17,7 +17,7 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationName(QStringLiteral("Pelliper"));
     QApplication::setOrganizationDomain(QStringLiteral("pelliper.com"));
     QApplication::setApplicationName(QStringLiteral("pelliper-contacts"));
-    QApplication::setApplicationDisplayName(QStringLiteral("Pelliper Contacts"));
+    QApplication::setApplicationDisplayName(QStringLiteral("Contacts"));
     QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QApplication::setDesktopFileName(QStringLiteral("com.pelliper.Contacts"));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("com.pelliper.Contacts"),

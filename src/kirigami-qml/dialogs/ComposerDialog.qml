@@ -2,15 +2,20 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
+import com.pelliper.app
 
-Kirigami.Dialog {
+Controls.ApplicationWindow {
     id: composer
     title: i18n("New Message")
-    width: 660
-    height: 540
-    padding: Kirigami.Units.largeSpacing
-    standardButtons: Kirigami.Dialog.NoButton
+    width: 700
+    height: 560
+    color: Theme.backgroundColor
+
+    function open() {
+        show()
+        raise()
+        requestActivate()
+    }
 
     property double accountId: 1
     property double draftId: 0
@@ -19,8 +24,57 @@ Kirigami.Dialog {
     property var attachmentsList: []
     property bool showCcBcc: false
     property bool richTextMode: false
+    property bool shrinkImages: true
+    property var spellErrors: []
 
-    signal sendRequested(var accountId, string to, string cc, string bcc, string subject, string body, var attachments)
+    function wrapSelection(prefix, suffix) {
+        const s = bodyArea.selectionStart
+        const e = bodyArea.selectionEnd
+        const txt = bodyArea.text
+        if (e > s) {
+            bodyArea.text = txt.slice(0, s) + prefix + txt.slice(s, e) + suffix + txt.slice(e)
+            bodyArea.cursorPosition = e + prefix.length + suffix.length
+        } else {
+            bodyArea.text = txt.slice(0, bodyArea.cursorPosition) + prefix + suffix + txt.slice(bodyArea.cursorPosition)
+            bodyArea.cursorPosition += prefix.length
+        }
+        bodyArea.forceActiveFocus()
+    }
+
+    function insertSignature(sigBody) {
+        if (!sigBody || sigBody.trim().length === 0) return
+        const sep = appSettings.signatureSeparator ? "\n\n-- \n" : "\n\n"
+        bodyArea.text += sep + sigBody
+    }
+
+    function performSend() {
+        draftAutoSaveTimer.stop()
+        messageController.discardDraft(composer.draftId)
+        const nowSec = Math.floor(Date.now() / 1000)
+        let sendAfter = 0
+        if (sendLaterCombo.currentIndex === 1) {
+            sendAfter = nowSec + 3600
+        } else if (sendLaterCombo.currentIndex === 2) {
+            sendAfter = nowSec + 86400
+        }
+        composer.sendRequested(
+            composer.accountId,
+            toField.text.trim(),
+            ccField.text.trim(),
+            bccField.text.trim(),
+            subjectField.text,
+            bodyArea.text,
+            composer.attachmentsList,
+            0,
+            sendAfter,
+            receiptCheck.checked,
+            pgpSignCheck.checked,
+            pgpEncryptCheck.checked
+        )
+        composer.close()
+    }
+
+    signal sendRequested(var accountId, string to, string cc, string bcc, string subject, string body, var attachments, var identityId, var sendAfter, bool requestReadReceipt, bool pgpSign, bool pgpEncrypt)
 
     function defaultAccountId(accId) {
         if (accId > 0) return accId
@@ -77,16 +131,24 @@ Kirigami.Dialog {
             composer.draftId = id
             composer.draftStatusText = i18n("Draft saved")
         }
+        function onContactSuggestionsChanged() {
+            const lastPart = toField.text.split(",").pop().trim()
+            if (toField.activeFocus && lastPart.length > 0 && messageController.contactSuggestions.length > 0) {
+                contactPopup.open()
+            } else {
+                contactPopup.close()
+            }
+        }
     }
 
-    function openCompose(accId) {
+    function openCompose(accId, initialTo) {
         accountId = defaultAccountId(accId)
         syncFromCombo()
         draftId = 0
         dirty = false
         draftStatusText = ""
         title = i18n("New Message")
-        toField.text = ""
+        toField.text = initialTo || ""
         ccField.text = ""
         bccField.text = ""
         showCcBcc = false
@@ -94,7 +156,11 @@ Kirigami.Dialog {
         bodyArea.text = signatureForAccount(accountId)
         attachmentsList = []
         open()
-        toField.forceActiveFocus()
+        if (toField.text.length > 0) {
+            subjectField.forceActiveFocus()
+        } else {
+            toField.forceActiveFocus()
+        }
     }
 
     function openReply(accId, senderAddr, senderName, subj, dateStr, origBody) {
@@ -149,13 +215,34 @@ Kirigami.Dialog {
         toField.forceActiveFocus()
     }
 
+    function openEditAsNew(accId, toStr, ccStr, subj, origBody) {
+        accountId = defaultAccountId(accId)
+        syncFromCombo()
+        draftId = 0
+        dirty = false
+        draftStatusText = ""
+        title = i18n("Edit as New")
+        toField.text = toStr || ""
+        ccField.text = ccStr || ""
+        bccField.text = ""
+        showCcBcc = (ccStr || "").length > 0
+        subjectField.text = subj || ""
+        bodyArea.text = origBody || ""
+        attachmentsList = []
+        open()
+        toField.forceActiveFocus()
+    }
+
     FileDialog {
         id: filePicker
         fileMode: FileDialog.OpenFiles
         onAccepted: {
             const next = composer.attachmentsList.slice()
             for (let i = 0; i < selectedFiles.length; ++i) {
-                const path = selectedFiles[i].toString().replace("file://", "")
+                let path = decodeURIComponent(selectedFiles[i].toString().replace(/^file:\/\//, ""))
+                if (composer.shrinkImages && /\.(jpe?g|png|webp)$/i.test(path)) {
+                    path = appSettings.shrinkImageAttachment(path)
+                }
                 const name = path.split("/").pop()
                 next.push({ "filename": name, "local_path": path })
             }
@@ -164,7 +251,9 @@ Kirigami.Dialog {
     }
 
     ColumnLayout {
-        spacing: Kirigami.Units.smallSpacing
+        anchors.fill: parent
+        anchors.margins: Theme.largeSpacing
+        spacing: Theme.smallSpacing
 
         RowLayout {
             Layout.fillWidth: true
@@ -241,18 +330,6 @@ Kirigami.Dialog {
             }
         }
 
-        Connections {
-            target: messageController
-            function onContactSuggestionsChanged() {
-                const lastPart = toField.text.split(",").pop().trim()
-                if (toField.activeFocus && lastPart.length > 0 && messageController.contactSuggestions.length > 0) {
-                    contactPopup.open()
-                } else {
-                    contactPopup.close()
-                }
-            }
-        }
-
         RowLayout {
             visible: composer.showCcBcc
             Layout.fillWidth: true
@@ -278,18 +355,107 @@ Kirigami.Dialog {
             }
         }
 
+        // Formatting, Signature & Spell Check Toolbar
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            Controls.ToolButton {
+                text: "B"
+                font.bold: true
+                onClicked: composer.wrapSelection("**", "**")
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: i18n("Bold")
+            }
+            Controls.ToolButton {
+                text: "I"
+                font.italic: true
+                onClicked: composer.wrapSelection("*", "*")
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: i18n("Italic")
+            }
+            Controls.ToolButton {
+                text: "</>"
+                onClicked: composer.wrapSelection("`", "`")
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: i18n("Code")
+            }
+            Controls.ToolButton {
+                text: "❝"
+                onClicked: composer.wrapSelection("\n> ", "")
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: i18n("Quote")
+            }
+            Controls.ToolButton {
+                text: "•"
+                onClicked: composer.wrapSelection("\n- ", "")
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: i18n("Bullet List")
+            }
+            Controls.ToolButton {
+                visible: appSettings.spellCheckEnabled
+                text: i18n("Spellcheck")
+                onClicked: composer.spellErrors = appSettings.checkSpelling(bodyArea.text)
+            }
+            Controls.Label {
+                visible: composer.spellErrors.length > 0
+                text: i18n("%1 misspelled: %2", composer.spellErrors.length, composer.spellErrors.slice(0, 4).join(", "))
+                color: Theme.negativeTextColor
+                font.pointSize: Theme.smallFont.pointSize
+                elide: Text.ElideRight
+                Layout.maximumWidth: 200
+            }
+            Item { Layout.fillWidth: true }
+            Controls.CheckBox {
+                text: i18n("Shrink Images")
+                checked: composer.shrinkImages
+                onToggled: composer.shrinkImages = checked
+            }
+            Controls.ComboBox {
+                visible: appSettings.namedSignatures.length > 0
+                model: [i18n("Insert Signature…")].concat(appSettings.namedSignatures.map(s => s.name))
+                currentIndex: 0
+                onActivated: (idx) => {
+                    if (idx > 0) {
+                        composer.insertSignature(appSettings.namedSignatures[idx - 1].body)
+                        currentIndex = 0
+                    }
+                }
+            }
+        }
+
         Flow {
             visible: composer.attachmentsList.length > 0
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: Theme.smallSpacing
             Repeater {
                 model: composer.attachmentsList
-                delegate: Kirigami.Chip {
-                    text: modelData.filename || i18n("Attachment")
-                    onRemoved: {
-                        const next = composer.attachmentsList.slice()
-                        next.splice(index, 1)
-                        composer.attachmentsList = next
+                delegate: Rectangle {
+                    radius: height / 2
+                    color: Theme.alternateBackgroundColor
+                    border.width: 1
+                    border.color: Theme.separatorColor
+                    implicitWidth: chipRow.implicitWidth + Theme.largeSpacing * 2
+                    implicitHeight: chipRow.implicitHeight + Theme.smallSpacing
+
+                    RowLayout {
+                        id: chipRow
+                        anchors.centerIn: parent
+                        spacing: Theme.smallSpacing
+                        Controls.Label {
+                            text: modelData.filename || i18n("Attachment")
+                            font.pointSize: Theme.smallFont.pointSize
+                        }
+                        Controls.ToolButton {
+                            text: "×"
+                            padding: 0
+                            implicitWidth: 18
+                            implicitHeight: 18
+                            onClicked: {
+                                const next = composer.attachmentsList.slice()
+                                next.splice(index, 1)
+                                composer.attachmentsList = next
+                            }
+                        }
                     }
                 }
             }
@@ -346,7 +512,7 @@ Kirigami.Dialog {
             Controls.Label {
                 text: composer.draftStatusText
                 opacity: 0.65
-                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                font.pointSize: Theme.smallFont.pointSize
             }
             Item { Layout.fillWidth: true }
             Controls.Button {
@@ -357,24 +523,96 @@ Kirigami.Dialog {
                     composer.close()
                 }
             }
+            Controls.CheckBox {
+                id: pgpSignCheck
+                text: i18n("PGP Sign")
+                checked: false
+            }
+            Controls.CheckBox {
+                id: pgpEncryptCheck
+                text: i18n("PGP Encrypt")
+                checked: false
+            }
+            Controls.CheckBox {
+                id: receiptCheck
+                text: i18n("Read Receipt")
+                checked: false
+            }
+            Controls.ComboBox {
+                id: sendLaterCombo
+                model: [i18n("Send Now"), i18n("In 1 Hour"), i18n("Tomorrow")]
+                currentIndex: 0
+            }
             Controls.Button {
                 highlighted: true
                 icon.name: "mail-send"
-                text: i18n("Send")
+                text: sendLaterCombo.currentIndex > 0 ? i18n("Schedule") : i18n("Send")
                 enabled: toField.text.trim().length > 0
                 onClicked: {
-                    draftAutoSaveTimer.stop()
-                    messageController.discardDraft(composer.draftId)
-                    composer.sendRequested(
-                        composer.accountId,
-                        toField.text.trim(),
-                        ccField.text.trim(),
-                        bccField.text.trim(),
-                        subjectField.text,
-                        bodyArea.text,
-                        composer.attachmentsList
-                    )
-                    composer.close()
+                    if (appSettings.attachmentReminder
+                        && composer.attachmentsList.length === 0
+                        && /\b(attach|attached|attachment|attachments|enclosed|resume|cv|pdf)\b/i.test(bodyArea.text)) {
+                        attachmentReminderPopup.open()
+                        return
+                    }
+                    composer.performSend()
+                }
+            }
+        }
+    }
+
+    DropArea {
+        anchors.fill: parent
+        onDropped: (drop) => {
+            if (!drop.hasUrls) return
+            const next = composer.attachmentsList.slice()
+            for (let i = 0; i < drop.urls.length; ++i) {
+                const raw = drop.urls[i].toString()
+                if (!raw.startsWith("file://")) continue
+                const path = decodeURIComponent(raw.replace(/^file:\/\//, ""))
+                const name = path.split("/").pop()
+                next.push({ "filename": name, "local_path": path })
+            }
+            composer.attachmentsList = next
+            composer.markDirty()
+        }
+    }
+
+    Controls.Popup {
+        id: attachmentReminderPopup
+        modal: true
+        anchors.centerIn: Controls.Overlay.overlay
+        width: 380
+        padding: Theme.largeSpacing
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: Theme.largeSpacing
+            Controls.Label {
+                text: i18n("Did you forget an attachment?")
+                font.bold: true
+            }
+            Controls.Label {
+                Layout.fillWidth: true
+                text: i18n("Your message mentions an attachment, but no files are attached.")
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Controls.Button {
+                    text: i18n("Attach File…")
+                    onClicked: {
+                        attachmentReminderPopup.close()
+                        filePicker.open()
+                    }
+                }
+                Controls.Button {
+                    text: i18n("Send Anyway")
+                    highlighted: true
+                    onClicked: {
+                        attachmentReminderPopup.close()
+                        composer.performSend()
+                    }
                 }
             }
         }

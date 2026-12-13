@@ -30,8 +30,10 @@ target_sources(pelliper PRIVATE
 )
 
 if(PELLIPER_USE_KDE)
+    set_source_files_properties(kirigami-qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
     ecm_target_qml_sources(pelliper
         SOURCES
+            kirigami-qml/Theme.qml
             kirigami-qml/Main.qml
             kirigami-qml/components/AppMenuBar.qml
             kirigami-qml/components/AppShortcuts.qml
@@ -39,8 +41,11 @@ if(PELLIPER_USE_KDE)
             kirigami-qml/components/FolderSidebar.qml
             kirigami-qml/components/HtmlFallbackView.qml
             kirigami-qml/components/HtmlWebView.qml
+            kirigami-qml/components/InlineBanner.qml
             kirigami-qml/components/MessageListPane.qml
             kirigami-qml/components/MessageViewPane.qml
+            kirigami-qml/components/PlaceholderView.qml
+            kirigami-qml/components/ToastBanner.qml
             kirigami-qml/dialogs/AboutDialog.qml
             kirigami-qml/dialogs/AccountSetupDialog.qml
             kirigami-qml/dialogs/ComposerDialog.qml
@@ -48,6 +53,8 @@ if(PELLIPER_USE_KDE)
             kirigami-qml/pages/LoadingPage.qml
             kirigami-qml/pages/MailPage.qml
             kirigami-qml/pages/WelcomePage.qml
+            kirigami-qml/windows/MessageWindow.qml
+            kirigami-qml/windows/ViewerWindow.qml
     )
 
     set_source_files_properties(../packaging/pelliper.notifyrc PROPERTIES QT_RESOURCE_ALIAS "pelliper.notifyrc")

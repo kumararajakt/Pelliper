@@ -1,29 +1,35 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
+import com.pelliper.app
+import "../components"
 
-Kirigami.Dialog {
+Controls.Dialog {
     id: wizard
     title: i18n("Add Account")
+    modal: true
+    anchors.centerIn: Controls.Overlay.overlay
     width: 480
-    padding: Kirigami.Units.largeSpacing
-    standardButtons: Kirigami.Dialog.NoButton
+    padding: Theme.largeSpacing
+    standardButtons: Controls.Dialog.NoButton
 
     header: ColumnLayout {
         spacing: 0
         Item {
             Layout.fillWidth: true
-            implicitHeight: titleHeading.implicitHeight + Kirigami.Units.largeSpacing * 2
-            Kirigami.Heading {
+            implicitHeight: titleHeading.implicitHeight + Theme.largeSpacing * 2
+            Controls.Label {
                 id: titleHeading
                 anchors.centerIn: parent
                 text: wizard.step === 1 ? i18n("Add Account") : i18n("Add Email Account")
-                level: 2
+                font.bold: true
+                font.pixelSize: Math.round(Theme.defaultFont.pixelSize > 0 ? Theme.defaultFont.pixelSize * 1.25 : 16)
             }
         }
-        Kirigami.Separator {
+        Rectangle {
             Layout.fillWidth: true
+            height: 1
+            color: Theme.separatorColor
         }
     }
 
@@ -110,12 +116,13 @@ Kirigami.Dialog {
     }
 
     ColumnLayout {
-        spacing: Kirigami.Units.largeSpacing
+        width: parent.width
+        spacing: Theme.largeSpacing
 
-        Kirigami.InlineMessage {
+        InlineBanner {
             id: errorBanner
             Layout.fillWidth: true
-            type: Kirigami.MessageType.Error
+            type: InlineBanner.Type.Error
             visible: false
         }
 
@@ -123,7 +130,7 @@ Kirigami.Dialog {
         ColumnLayout {
             visible: wizard.step === 1 && !accountController.busy
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: Theme.smallSpacing
 
             Controls.Label {
                 Layout.fillWidth: true
@@ -149,7 +156,7 @@ Kirigami.Dialog {
             visible: accountController.busy || wizard.step === 4
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignHCenter
-            spacing: Kirigami.Units.smallSpacing
+            spacing: Theme.smallSpacing
 
             Controls.BusyIndicator {
                 Layout.alignment: Qt.AlignHCenter
@@ -164,40 +171,110 @@ Kirigami.Dialog {
         }
 
         // Step 2: Manual Server Settings (only if Autoconfig did not find settings)
-        Kirigami.FormLayout {
+        ColumnLayout {
             visible: wizard.step === 2 && !accountController.busy
             Layout.fillWidth: true
+            spacing: Theme.smallSpacing
 
             Controls.Label {
                 text: i18n("Automatic configuration was not found. Enter your server details:")
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }
-            Controls.TextField {
-                id: imapHostField
-                Kirigami.FormData.label: i18n("IMAP Host:")
-                placeholderText: "imap.example.com"
-            }
-            Controls.TextField {
-                id: imapPortField
-                Kirigami.FormData.label: i18n("IMAP Port:")
-                text: "993"
-            }
-            Controls.TextField {
-                id: smtpHostField
-                Kirigami.FormData.label: i18n("SMTP Host:")
-                placeholderText: "smtp.example.com"
-            }
-            Controls.TextField {
-                id: smtpPortField
-                Kirigami.FormData.label: i18n("SMTP Port:")
-                text: "465"
-            }
-            Controls.ComboBox {
-                id: authCombo
-                Kirigami.FormData.label: i18n("Auth Method:")
-                model: ["Password", "OAuth2"]
-                onCurrentIndexChanged: wizard.authType = (currentIndex === 1 ? "oauth2" : "password")
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: Theme.largeSpacing
+                rowSpacing: Theme.smallSpacing
+
+                Controls.Label {
+                    text: i18n("Protocol:")
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                }
+                Controls.ComboBox {
+                    id: protocolCombo
+                    Layout.fillWidth: true
+                    model: [i18n("IMAP / SMTP"), i18n("JMAP (Fastmail / Stalwart)")]
+                    currentIndex: 0
+                }
+
+                Controls.Label {
+                    visible: protocolCombo.currentIndex === 1
+                    text: i18n("JMAP URL:")
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                }
+                Controls.TextField {
+                    id: jmapUrlField
+                    visible: protocolCombo.currentIndex === 1
+                    Layout.fillWidth: true
+                    placeholderText: "https://api.fastmail.com/jmap/session"
+                }
+
+                Controls.Label {
+                    visible: protocolCombo.currentIndex === 0
+                    text: i18n("IMAP Host:")
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                }
+                Controls.TextField {
+                    id: imapHostField
+                    visible: protocolCombo.currentIndex === 0
+                    Layout.fillWidth: true
+                    placeholderText: "imap.example.com"
+                }
+
+                Controls.Label {
+                    visible: protocolCombo.currentIndex === 0
+                    text: i18n("IMAP Port:")
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                }
+                Controls.TextField {
+                    id: imapPortField
+                    visible: protocolCombo.currentIndex === 0
+                    Layout.fillWidth: true
+                    text: "993"
+                }
+
+                Controls.Label {
+                    visible: protocolCombo.currentIndex === 0
+                    text: i18n("SMTP Host:")
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                }
+                Controls.TextField {
+                    id: smtpHostField
+                    visible: protocolCombo.currentIndex === 0
+                    Layout.fillWidth: true
+                    placeholderText: "smtp.example.com"
+                }
+
+                Controls.Label {
+                    visible: protocolCombo.currentIndex === 0
+                    text: i18n("SMTP Port:")
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                }
+                Controls.TextField {
+                    id: smtpPortField
+                    visible: protocolCombo.currentIndex === 0
+                    Layout.fillWidth: true
+                    text: "465"
+                }
+
+                Controls.Label {
+                    text: i18n("Auth Method:")
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                }
+                Controls.ComboBox {
+                    id: authCombo
+                    Layout.fillWidth: true
+                    model: protocolCombo.currentIndex === 1 ? ["API Token (Bearer)", "Password (Basic)"] : ["Password", "OAuth2"]
+                    onCurrentIndexChanged: {
+                        if (protocolCombo.currentIndex === 1) {
+                            wizard.authType = (currentIndex === 0 ? "bearer" : "password")
+                        } else {
+                            wizard.authType = (currentIndex === 1 ? "oauth2" : "password")
+                        }
+                    }
+                }
             }
         }
 
@@ -205,7 +282,7 @@ Kirigami.Dialog {
         ColumnLayout {
             visible: wizard.step === 3 && !accountController.busy
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: Theme.smallSpacing
 
             Controls.Label {
                 text: wizard.authType === "oauth2"
@@ -251,8 +328,10 @@ Kirigami.Dialog {
             }
         }
 
-        Kirigami.Separator {
+        Rectangle {
             Layout.fillWidth: true
+            height: 1
+            color: Theme.separatorColor
         }
 
         // Wizard Footer Buttons
@@ -291,6 +370,8 @@ Kirigami.Dialog {
                         accountController.testAndAddAccount({
                             "email": emailField.text.trim(),
                             "display_name": "",
+                            "protocol": protocolCombo.currentIndex === 1 ? "jmap" : "imap",
+                            "jmap_url": jmapUrlField.text.trim(),
                             "imap_host": imapHostField.text.trim(),
                             "imap_port": parseInt(imapPortField.text) || 993,
                             "imap_tls": "tls",
