@@ -49,6 +49,14 @@ public:
                                    bool requestReadReceipt = false);
     Q_INVOKABLE void clearAccountCache(qint64 accountId);
     Q_INVOKABLE void removeAccount(qint64 accountId);
+    Q_INVOKABLE void loadAutoReply(qint64 accountId);
+    Q_INVOKABLE void saveAutoReply(qint64 accountId,
+                                   bool enabled,
+                                   const QString &subject,
+                                   const QString &body,
+                                   qint64 startTs = 0,
+                                   qint64 endTs = 0,
+                                   int intervalDays = 7);
 
     Q_INVOKABLE void refreshIdentities(qint64 accountId = 0);
     Q_INVOKABLE void addIdentity(qint64 accountId, const QString &email, const QString &displayName, const QString &replyTo, const QString &signature, bool isDefault);
@@ -75,6 +83,7 @@ Q_SIGNALS:
     void oauthCompleted(bool success, const QString &accessToken, const QString &refreshToken, qint64 expiresAt, const QString &error);
     void accountAdded(const QJsonObject &account);
     void accountVerifyFailed(const QString &error);
+    void autoReplyLoaded(qint64 accountId, const QVariantMap &config);
 
 private Q_SLOTS:
     void onResponse(int id, const QJsonObject &result, const QJsonObject &error);
@@ -100,5 +109,6 @@ private:
     int m_identitiesReqId = -1;
     int m_rulesReqId = -1;
     int m_blockedReqId = -1;
+    int m_autoReplyReqId = -1;
     QString m_oauthSessionId;
 };

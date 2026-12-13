@@ -513,6 +513,69 @@ Controls.Dialog {
                                         text: modelData.signature || ""
                                         placeholderText: qsTr("Optional email signature…")
                                     }
+
+                                    Controls.Label {
+                                        text: qsTr("Auto-Reply:")
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 12
+                                        Controls.Switch {
+                                            id: autoReplySwitch
+                                            text: qsTr("Enable Out-of-Office")
+                                        }
+                                        Controls.Label {
+                                            text: qsTr("Repeat every (days):")
+                                            visible: autoReplySwitch.checked
+                                        }
+                                        Controls.SpinBox {
+                                            id: autoReplyIntervalSpin
+                                            visible: autoReplySwitch.checked
+                                            from: 1
+                                            to: 90
+                                            value: 7
+                                        }
+                                    }
+
+                                    Controls.Label {
+                                        visible: autoReplySwitch.checked
+                                        text: qsTr("Reply Subject:")
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    Controls.TextField {
+                                        id: autoReplySubject
+                                        visible: autoReplySwitch.checked
+                                        Layout.fillWidth: true
+                                        placeholderText: qsTr("Out of Office")
+                                    }
+
+                                    Controls.Label {
+                                        visible: autoReplySwitch.checked
+                                        text: qsTr("Reply Message:")
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignTop
+                                    }
+                                    Controls.TextArea {
+                                        id: autoReplyBody
+                                        visible: autoReplySwitch.checked
+                                        Layout.fillWidth: true
+                                        implicitHeight: 64
+                                        placeholderText: qsTr("I am currently away and will reply when I return…")
+                                    }
+                                }
+
+                                Component.onCompleted: accountController.loadAutoReply(modelData.id)
+
+                                Connections {
+                                    target: accountController
+                                    function onAutoReplyLoaded(accId, cfg) {
+                                        if (accId === modelData.id) {
+                                            autoReplySwitch.checked = !!cfg.enabled
+                                            autoReplySubject.text = cfg.subject || qsTr("Out of Office")
+                                            autoReplyBody.text = cfg.body || ""
+                                            autoReplyIntervalSpin.value = cfg.interval_days || 7
+                                        }
+                                    }
                                 }
 
                                 RowLayout {
@@ -531,19 +594,30 @@ Controls.Dialog {
                                     Controls.Button {
                                         highlighted: true
                                         text: qsTr("Save")
-                                        onClicked: accountController.updateAccount(
-                                            modelData.id,
-                                            nameInput.text.trim(),
-                                            intervalSpin.value,
-                                            sigInput.text,
-                                            enabledSwitch.checked,
-                                            downloadPolicyCombo.policyValues[downloadPolicyCombo.currentIndex],
-                                            tlsPemInput.text,
-                                            delegatedInput.text.trim(),
-                                            autoCcInput.text.trim(),
-                                            autoBccInput.text.trim(),
-                                            readReceiptCheck.checked
-                                        )
+                                        onClicked: {
+                                            accountController.updateAccount(
+                                                modelData.id,
+                                                nameInput.text.trim(),
+                                                intervalSpin.value,
+                                                sigInput.text,
+                                                enabledSwitch.checked,
+                                                downloadPolicyCombo.policyValues[downloadPolicyCombo.currentIndex],
+                                                tlsPemInput.text,
+                                                delegatedInput.text.trim(),
+                                                autoCcInput.text.trim(),
+                                                autoBccInput.text.trim(),
+                                                readReceiptCheck.checked
+                                            )
+                                            accountController.saveAutoReply(
+                                                modelData.id,
+                                                autoReplySwitch.checked,
+                                                autoReplySubject.text.trim(),
+                                                autoReplyBody.text,
+                                                0,
+                                                0,
+                                                autoReplyIntervalSpin.value
+                                            )
+                                        }
                                     }
                                 }
                             }

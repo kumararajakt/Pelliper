@@ -221,6 +221,32 @@ void AccountController::removeAccount(qint64 accountId)
     refreshAccounts();
 }
 
+void AccountController::loadAutoReply(qint64 accountId)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("account_id"), accountId);
+    m_autoReplyReqId = m_client->sendRequest(QStringLiteral("account.get_auto_reply"), params);
+}
+
+void AccountController::saveAutoReply(qint64 accountId,
+                                      bool enabled,
+                                      const QString &subject,
+                                      const QString &body,
+                                      qint64 startTs,
+                                      qint64 endTs,
+                                      int intervalDays)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("account_id"), accountId);
+    params.insert(QStringLiteral("enabled"), enabled);
+    params.insert(QStringLiteral("subject"), subject);
+    params.insert(QStringLiteral("body"), body);
+    params.insert(QStringLiteral("start_ts"), startTs);
+    params.insert(QStringLiteral("end_ts"), endTs);
+    params.insert(QStringLiteral("interval_days"), intervalDays);
+    m_autoReplyReqId = m_client->sendRequest(QStringLiteral("account.set_auto_reply"), params);
+}
+
 void AccountController::onResponse(int id, const QJsonObject &result, const QJsonObject &error)
 {
     if (id == m_listReqId) {
@@ -304,6 +330,16 @@ void AccountController::onResponse(int id, const QJsonObject &result, const QJso
             }
             m_blockedSenders = out;
             Q_EMIT blockedSendersChanged();
+        }
+        return;
+    }
+
+    if (id == m_autoReplyReqId) {
+        m_autoReplyReqId = -1;
+        if (error.isEmpty()) {
+            const QVariantMap cfg = result.value(QStringLiteral("auto_reply")).toObject().toVariantMap();
+            const qint64 accId = cfg.value(QStringLiteral("account_id")).toLongLong();
+            Q_EMIT autoReplyLoaded(accId, cfg);
         }
     }
 }
