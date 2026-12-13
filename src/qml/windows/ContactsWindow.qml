@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
+import Qt.labs.platform as Platform
 import com.pelliper.contacts
 
 Window {
@@ -13,6 +14,66 @@ Window {
     visible: true
     title: qsTr("Contacts")
     color: Theme.backgroundColor
+
+    Platform.MenuBar {
+        Platform.Menu {
+            title: qsTr("&File")
+            Platform.MenuItem {
+                text: qsTr("&New Contact…")
+                shortcut: StandardKey.New
+                onTriggered: openEditContact(null)
+            }
+            Platform.MenuItem {
+                text: qsTr("New &Address Book…")
+                onTriggered: addBookDialog.open()
+            }
+            Platform.MenuItem {
+                text: qsTr("&Import vCard (.vcf)…")
+                onTriggered: {
+                    vcfTextArea.text = "";
+                    importVcfDialog.open();
+                }
+            }
+            Platform.MenuSeparator {}
+            Platform.MenuItem {
+                text: qsTr("&Sync All Address Books")
+                shortcut: StandardKey.Refresh
+                onTriggered: contactsController.syncAllBooks()
+            }
+            Platform.MenuSeparator {}
+            Platform.MenuItem {
+                text: qsTr("&Quit")
+                role: Platform.MenuItem.QuitRole
+                shortcut: StandardKey.Quit
+                onTriggered: Qt.quit()
+            }
+        }
+
+        Platform.Menu {
+            title: qsTr("&View")
+            Platform.MenuItem {
+                text: qsTr("&All Contacts")
+                onTriggered: {
+                    selectedBookId = 0;
+                    contactsController.loadContacts(0, searchField.text);
+                }
+            }
+            Platform.MenuItem {
+                text: qsTr("&Search Contacts")
+                shortcut: StandardKey.Find
+                onTriggered: searchField.forceActiveFocus()
+            }
+        }
+
+        Platform.Menu {
+            title: qsTr("&Help")
+            Platform.MenuItem {
+                text: qsTr("&About Contacts")
+                role: Platform.MenuItem.AboutRole
+                onTriggered: aboutContactsDialog.open()
+            }
+        }
+    }
 
     property int selectedBookId: 0 // 0 = All Contacts
     property var selectedContact: null
@@ -892,6 +953,109 @@ Window {
                     onClicked: {
                         contactsController.importVcf(selectedBookId, vcfTextArea.text);
                         importVcfDialog.close();
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: aboutContactsDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: 310
+        height: 330
+        padding: 0
+        header: null
+        footer: null
+        standardButtons: Dialog.NoButton
+
+        background: Rectangle {
+            radius: 14
+            color: Theme.baseColor
+            border.width: 1
+            border.color: borderCol
+        }
+
+        contentItem: Item {
+            anchors.fill: parent
+
+            ToolButton {
+                id: aboutCloseBtn
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    topMargin: 12
+                    leftMargin: 12
+                }
+                width: 24
+                height: 24
+                padding: 0
+                onClicked: aboutContactsDialog.close()
+
+                background: Rectangle {
+                    radius: 12
+                    color: aboutCloseBtn.hovered
+                        ? (Theme.isDark ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.14))
+                        : (Theme.isDark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.08))
+                    border.width: 1
+                    border.color: borderCol
+                }
+
+                contentItem: Label {
+                    text: "×"
+                    color: Theme.textColor
+                    font.pixelSize: 15
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                width: parent.width - 48
+                spacing: 12
+
+                Image {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 92
+                    Layout.preferredHeight: 92
+                    sourceSize.width: 184
+                    sourceSize.height: 184
+                    source: "qrc:/icons/pelliper-contacts.svg"
+                    fillMode: Image.PreserveAspectFit
+                }
+
+                Label {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 4
+                    text: qsTr("Contacts")
+                    color: Theme.textColor
+                    font.bold: true
+                    font.pixelSize: 22
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Independent Qt contacts app backed by pelliper-daemon.")
+                    color: Theme.disabledTextColor
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: 13
+                }
+
+                Label {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 6
+                    text: "https://github.com/kumararajakt/Pelliper"
+                    color: Theme.linkColor
+                    font.underline: true
+                    font.pixelSize: 14
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Qt.openUrlExternally("https://github.com/kumararajakt/Pelliper")
                     }
                 }
             }
