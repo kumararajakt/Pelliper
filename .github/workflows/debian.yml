@@ -15,6 +15,9 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: debian:trixie
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
