@@ -59,7 +59,7 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(QStringLiteral("pelliper"));
     QCoreApplication::setApplicationVersion(QStringLiteral(PELLIPER_VERSION));
     QGuiApplication::setDesktopFileName(QStringLiteral("com.pelliper.Pelliper"));
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("mail-client"),
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("com.pelliper.Pelliper"),
                                        QIcon(QStringLiteral(":/icons/pelliper.svg"))));
 
     QString startupMailto;
@@ -235,7 +235,7 @@ int main(int argc, char *argv[])
     // Always-enabled System Tray Icon
     if (QSystemTrayIcon::isSystemTrayAvailable()) {
         app.setQuitOnLastWindowClosed(false);
-        const QIcon trayIcon = QIcon::fromTheme(QStringLiteral("mail-client"),
+        const QIcon trayIcon = QIcon::fromTheme(QStringLiteral("com.pelliper.Pelliper"),
                                                 QIcon(QStringLiteral(":/icons/pelliper.svg")));
         auto *tray = new QSystemTrayIcon(trayIcon, &app);
         tray->setToolTip(QStringLiteral("Pelliper"));

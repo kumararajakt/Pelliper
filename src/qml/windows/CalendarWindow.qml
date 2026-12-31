@@ -1121,7 +1121,8 @@ Controls.ApplicationWindow {
                     Layout.preferredHeight: 92
                     sourceSize.width: 184
                     sourceSize.height: 184
-                    source: "qrc:/icons/pelliper-calendar.svg"
+                    source: "image://todayicon/calendar"
+                    cache: false
                     fillMode: Image.PreserveAspectFit
                 }
 
