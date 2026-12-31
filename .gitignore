@@ -4,6 +4,7 @@
 *.user
 CMakeLists.txt.user
 *.md
+!README.md
 client_secret_*.json
 .flatpak-builder/
 flatpak-build/
