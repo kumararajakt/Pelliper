@@ -19,12 +19,23 @@ ColumnLayout {
     property bool filterHasAttachments: false
     property string sortOrder: "newest"
     property var collapsedDateGroups: ({})
+    property int folderModelRev: 0
     readonly property bool isCompact: appSettings.rowDensity === "compact"
     readonly property int currentFolderTotal: {
-        void(folderModel.rowCount())
+        void(folderModelRev)
         return folderModel.totalCountFor(activeFolderId, activeFolderRole)
     }
-    readonly property string currentFolderName: folderModel.folderNameFor(activeFolderId, activeFolderRole)
+    readonly property string currentFolderName: {
+        void(folderModelRev)
+        return folderModel.folderNameFor(activeFolderId, activeFolderRole)
+    }
+
+    Connections {
+        target: folderModel
+        function onModelReset() {
+            listPane.folderModelRev += 1
+        }
+    }
     signal openDrawerRequested()
     signal messageSelected(var accountId, var messageId, string senderName, string subject, string snippet)
 
@@ -544,6 +555,16 @@ ColumnLayout {
                 }
             }
 
+            Controls.Label {
+                visible: !listPane.selectionMode && listPane.currentFolderName.length > 0
+                Layout.fillWidth: true
+                Layout.leftMargin: 4
+                text: listPane.currentFolderName
+                color: Theme.textColor
+                font.bold: true
+                elide: Text.ElideRight
+            }
+
             Rectangle {
                 visible: listPane.selectionMode
                 width: 1
@@ -652,7 +673,10 @@ ColumnLayout {
                 }
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                visible: listPane.selectionMode || listPane.currentFolderName.length === 0
+                Layout.fillWidth: true
+            }
 
             // Filter & Sort Pill
             Rectangle {
