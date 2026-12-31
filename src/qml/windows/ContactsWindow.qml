@@ -207,8 +207,7 @@ Window {
                         ToolButton {
                             text: "↻"
                             enabled: !contactsController.syncing
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Sync all address books")
+                            ToolTip { y: parent.height + 6; delay: 450; visible: parent.hovered && !parent.down; text: qsTr("Sync all address books") }
                             onClicked: contactsController.syncAllBooks()
                             contentItem: Label {
                                 text: parent.text
@@ -219,8 +218,7 @@ Window {
                         }
                         ToolButton {
                             text: "+"
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Add address book")
+                            ToolTip { y: parent.height + 6; delay: 450; visible: parent.hovered && !parent.down; text: qsTr("Add address book") }
                             onClicked: addBookDialog.open()
                             contentItem: Label {
                                 text: parent.text
@@ -295,8 +293,7 @@ Window {
                                     implicitWidth: 24
                                     implicitHeight: 24
                                     text: "↻"
-                                    ToolTip.visible: hovered
-                                    ToolTip.text: qsTr("Sync")
+                                    ToolTip { y: parent.height + 6; delay: 450; visible: parent.hovered && !parent.down; text: qsTr("Sync") }
                                     onClicked: contactsController.syncBook(modelData.id)
                                     contentItem: Label {
                                         text: parent.text
@@ -312,8 +309,7 @@ Window {
                                     implicitWidth: 24
                                     implicitHeight: 24
                                     text: "✕"
-                                    ToolTip.visible: hovered
-                                    ToolTip.text: qsTr("Remove address book")
+                                    ToolTip { y: parent.height + 6; delay: 450; visible: parent.hovered && !parent.down; text: qsTr("Remove address book") }
                                     onClicked: contactsController.deleteBook(modelData.id)
                                     contentItem: Label {
                                         text: parent.text

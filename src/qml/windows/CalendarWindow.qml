@@ -209,8 +209,7 @@ Controls.ApplicationWindow {
                         implicitHeight: 28
                         padding: 0
                         onClicked: calWin.sidebarVisible = false
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: qsTr("Hide Sidebar")
+                        Controls.ToolTip { y: parent.height + 6; delay: 450; visible: parent.hovered && !parent.down; text: qsTr("Hide Sidebar") }
                         background: Rectangle {
                             radius: 14
                             color: parent.hovered ? Theme.hoverColor : Qt.rgba(1, 1, 1, 0.06)
@@ -335,15 +334,13 @@ Controls.ApplicationWindow {
                         implicitWidth: 24; implicitHeight: 24; padding: 0
                         text: "↻"
                         onClicked: calendarController.syncAllCalendars()
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: qsTr("Sync All Calendars")
+                        Controls.ToolTip { y: parent.height + 6; delay: 450; visible: parent.hovered && !parent.down; text: qsTr("Sync All Calendars") }
                     }
                     Controls.ToolButton {
                         implicitWidth: 24; implicitHeight: 24; padding: 0
                         text: "+"
                         onClicked: addCalPopup.open()
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: qsTr("Add Calendar")
+                        Controls.ToolTip { y: parent.height + 6; delay: 450; visible: parent.hovered && !parent.down; text: qsTr("Add Calendar") }
                     }
                 }
 
@@ -401,8 +398,7 @@ Controls.ApplicationWindow {
                                 implicitWidth: 24; implicitHeight: 24; padding: 0
                                 text: "↻"
                                 onClicked: calendarController.syncCalendar(modelData.id)
-                                Controls.ToolTip.visible: hovered
-                                Controls.ToolTip.text: qsTr("Sync CalDAV")
+                                Controls.ToolTip { y: parent.height + 6; delay: 450; visible: parent.hovered && !parent.down; text: qsTr("Sync CalDAV") }
                             }
                         }
                     }
@@ -435,8 +431,7 @@ Controls.ApplicationWindow {
                         implicitWidth: 28; implicitHeight: 28; padding: 0
                         text: "◧"
                         onClicked: calWin.sidebarVisible = true
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: qsTr("Show Sidebar")
+                        Controls.ToolTip { y: parent.height + 6; delay: 450; visible: parent.hovered && !parent.down; text: qsTr("Show Sidebar") }
                     }
 
                     Item { Layout.fillWidth: true }

@@ -247,8 +247,7 @@ ColumnLayout {
                 visible: listPane.showDrawerButton
                 icon.name: "application-menu"
                 onClicked: listPane.openDrawerRequested()
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Folders")
+                ActionToolTip { text: qsTr("Folders") }
             }
 
             Controls.ToolButton {
@@ -258,8 +257,7 @@ ColumnLayout {
                 padding: 0
                 text: appSettings.sidebarCollapsed ? "▸" : "◂"
                 onClicked: appSettings.sidebarCollapsed = !appSettings.sidebarCollapsed
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: appSettings.sidebarCollapsed ? qsTr("Show Folders") : qsTr("Hide Folders")
+                ActionToolTip { text: appSettings.sidebarCollapsed ? qsTr("Show Folders") : qsTr("Hide Folders") }
             }
 
             Rectangle {
@@ -365,8 +363,7 @@ ColumnLayout {
                 padding: 0
                 text: "★"
                 onClicked: appSettings.addSavedSearch(searchField.text.trim(), searchField.text.trim())
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Pin Saved Search")
+                ActionToolTip { text: qsTr("Pin Saved Search") }
             }
 
             Controls.ToolButton {
@@ -375,8 +372,7 @@ ColumnLayout {
                 implicitHeight: 28
                 padding: 0
                 onClicked: folderModel.syncNow(0)
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: threadListModel.syncing ? qsTr("Syncing…") : qsTr("Check for New Mail")
+                ActionToolTip { text: threadListModel.syncing ? qsTr("Syncing…") : qsTr("Check for New Mail") }
                 contentItem: Controls.Label {
                     id: syncIconLabel
                     text: "↻"
@@ -579,8 +575,7 @@ ColumnLayout {
                 implicitWidth: 30
                 implicitHeight: 28
                 padding: 0
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Mark Read")
+                ActionToolTip { text: qsTr("Mark Read") }
                 background: Rectangle { radius: 5; color: parent.hovered ? Theme.hoverColor : "transparent" }
                 contentItem: Item {
                     Image {
@@ -610,8 +605,7 @@ ColumnLayout {
                 implicitWidth: 30
                 implicitHeight: 28
                 padding: 0
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Delete")
+                ActionToolTip { text: qsTr("Delete") }
                 background: Rectangle { radius: 5; color: parent.hovered ? Theme.hoverColor : "transparent" }
                 contentItem: Item {
                     Image {
@@ -633,8 +627,7 @@ ColumnLayout {
                 implicitWidth: 30
                 implicitHeight: 28
                 padding: 0
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Archive")
+                ActionToolTip { text: qsTr("Archive") }
                 background: Rectangle { radius: 5; color: parent.hovered ? Theme.hoverColor : "transparent" }
                 contentItem: Item {
                     Image {
@@ -656,8 +649,7 @@ ColumnLayout {
                 implicitWidth: 30
                 implicitHeight: 28
                 padding: 0
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Star")
+                ActionToolTip { text: qsTr("Star") }
                 background: Rectangle { radius: 5; color: parent.hovered ? Theme.hoverColor : "transparent" }
                 contentItem: Item {
                     Image {

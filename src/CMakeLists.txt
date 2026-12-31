@@ -36,6 +36,7 @@ if(PELLIPER_USE_KDE)
             kirigami-qml/Theme.qml
             kirigami-qml/Main.qml
             kirigami-qml/components/AppMenuBar.qml
+            qml/components/ActionToolTip.qml
             qml/components/AppShortcuts.qml
             qml/components/AttachmentPreviewPopup.qml
             qml/components/ConfirmDeletePopup.qml

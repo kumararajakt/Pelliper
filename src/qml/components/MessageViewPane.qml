@@ -219,8 +219,7 @@ Item {
                 implicitHeight: 30
                 padding: 0
                 onClicked: viewPane.backRequested()
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Back")
+                ActionToolTip { text: qsTr("Back") }
                 contentItem: Item {
                     Image {
                         anchors.centerIn: parent
@@ -256,8 +255,7 @@ Item {
                             messageController.toggleRead(messageController.messageId, markRead)
                             threadListModel.updateFlagsOptimistic(messageController.messageId, !markRead, messageController.starred)
                         }
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: messageController.unread ? qsTr("Mark Read") : qsTr("Mark Unread")
+                        ActionToolTip { text: messageController.unread ? qsTr("Mark Read") : qsTr("Mark Unread") }
                         background: Rectangle {
                             radius: 5
                             color: parent.hovered ? Theme.hoverColor : "transparent"
@@ -285,8 +283,7 @@ Item {
                             messageController.deleteMessage(id)
                             threadListModel.removeMessageOptimistic(id)
                         }
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: qsTr("Delete")
+                        ActionToolTip { text: qsTr("Delete") }
                         background: Rectangle {
                             radius: 5
                             color: parent.hovered ? Theme.hoverColor : "transparent"
@@ -314,8 +311,7 @@ Item {
                             messageController.archiveMessage(id)
                             threadListModel.removeMessageOptimistic(id)
                         }
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: qsTr("Archive")
+                        ActionToolTip { text: qsTr("Archive") }
                         background: Rectangle {
                             radius: 5
                             color: parent.hovered ? Theme.hoverColor : "transparent"
@@ -343,8 +339,7 @@ Item {
                             messageController.toggleStar(messageController.messageId, nextStar)
                             threadListModel.updateFlagsOptimistic(messageController.messageId, messageController.unread, nextStar)
                         }
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: messageController.starred ? qsTr("Unstar") : qsTr("Star")
+                        ActionToolTip { text: messageController.starred ? qsTr("Unstar") : qsTr("Star") }
                         background: Rectangle {
                             radius: 5
                             color: parent.hovered ? Theme.hoverColor : "transparent"
@@ -368,8 +363,7 @@ Item {
                         implicitHeight: 30
                         padding: 0
                         onClicked: moreMenu.popup()
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: qsTr("More")
+                        ActionToolTip { text: qsTr("More") }
                         background: Rectangle {
                             radius: 5
                             color: parent.hovered || moreMenu.opened ? Theme.hoverColor : "transparent"
@@ -509,8 +503,7 @@ Item {
                         implicitHeight: 30
                         padding: 0
                         onClicked: viewPane.replyRequested()
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: qsTr("Reply")
+                        ActionToolTip { text: qsTr("Reply") }
                         background: Rectangle {
                             radius: 5
                             color: parent.hovered ? Theme.hoverColor : "transparent"
@@ -534,8 +527,7 @@ Item {
                         implicitHeight: 30
                         padding: 0
                         onClicked: viewPane.replyAllRequested()
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: qsTr("Reply All")
+                        ActionToolTip { text: qsTr("Reply All") }
                         background: Rectangle {
                             radius: 5
                             color: parent.hovered ? Theme.hoverColor : "transparent"
@@ -559,8 +551,7 @@ Item {
                         implicitHeight: 30
                         padding: 0
                         onClicked: viewPane.forwardRequested()
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: qsTr("Forward")
+                        ActionToolTip { text: qsTr("Forward") }
                         background: Rectangle {
                             radius: 5
                             color: parent.hovered ? Theme.hoverColor : "transparent"
@@ -684,11 +675,13 @@ Item {
                             border.color: Qt.rgba(0.18, 0.65, 0.35, 0.45)
                             implicitWidth: authBadgeLbl.implicitWidth + 12
                             implicitHeight: authBadgeLbl.implicitHeight + 4
-                            Controls.ToolTip.visible: authHover.hovered
-                            Controls.ToolTip.text: qsTr("DKIM: %1 | DMARC: %2 | SPF: %3")
-                                .arg(messageController.dkimStatus || "-")
-                                .arg(messageController.dmarcStatus || "-")
-                                .arg(messageController.spfStatus || "-")
+                            ActionToolTip {
+                                active: authHover.hovered
+                                text: qsTr("DKIM: %1 | DMARC: %2 | SPF: %3")
+                                    .arg(messageController.dkimStatus || "-")
+                                    .arg(messageController.dmarcStatus || "-")
+                                    .arg(messageController.spfStatus || "-")
+                            }
                             HoverHandler { id: authHover }
                             Controls.Label {
                                 id: authBadgeLbl
@@ -728,8 +721,7 @@ Item {
                             padding: 0
                             Layout.alignment: Qt.AlignVCenter
                             onClicked: viewPane.headerDetailsExpanded = !viewPane.headerDetailsExpanded
-                            Controls.ToolTip.visible: hovered
-                            Controls.ToolTip.text: viewPane.headerDetailsExpanded ? qsTr("Hide details") : qsTr("Show details")
+                            ActionToolTip { text: viewPane.headerDetailsExpanded ? qsTr("Hide details") : qsTr("Show details") }
                             background: Rectangle {
                                 radius: 4
                                 color: parent.hovered ? Theme.hoverColor : "transparent"
@@ -1207,8 +1199,7 @@ Item {
                         implicitWidth: 28
                         implicitHeight: 28
                         padding: 0
-                        Controls.ToolTip.visible: hovered
-                        Controls.ToolTip.text: qsTr("Copy address")
+                        ActionToolTip { text: qsTr("Copy address") }
                         background: Rectangle {
                             radius: 5
                             color: parent.hovered ? Theme.hoverColor : "transparent"

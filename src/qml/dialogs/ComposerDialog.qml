@@ -3,6 +3,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import com.pelliper.app
+import "../components"
 
 Controls.ApplicationWindow {
     id: composer
@@ -363,33 +364,28 @@ Controls.ApplicationWindow {
                 text: "B"
                 font.bold: true
                 onClicked: composer.wrapSelection("**", "**")
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Bold")
+                ActionToolTip { text: qsTr("Bold") }
             }
             Controls.ToolButton {
                 text: "I"
                 font.italic: true
                 onClicked: composer.wrapSelection("*", "*")
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Italic")
+                ActionToolTip { text: qsTr("Italic") }
             }
             Controls.ToolButton {
                 text: "</>"
                 onClicked: composer.wrapSelection("`", "`")
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Code")
+                ActionToolTip { text: qsTr("Code") }
             }
             Controls.ToolButton {
                 text: "❝"
                 onClicked: composer.wrapSelection("\n> ", "")
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Quote")
+                ActionToolTip { text: qsTr("Quote") }
             }
             Controls.ToolButton {
                 text: "•"
                 onClicked: composer.wrapSelection("\n- ", "")
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Bullet List")
+                ActionToolTip { text: qsTr("Bullet List") }
             }
             Controls.ToolButton {
                 visible: appSettings.spellCheckEnabled
