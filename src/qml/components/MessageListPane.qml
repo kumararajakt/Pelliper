@@ -1117,7 +1117,7 @@ ColumnLayout {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: 20
+                                radius: listPane.isCompact ? 6 : 8
                                 visible: avatarImage.status !== Image.Ready
                                 color: listPane.avatarColor(model.senderName)
 
@@ -1139,7 +1139,7 @@ ColumnLayout {
                                 sourceSize.height: 80
                                 visible: status === Image.Ready
                                 source: model.senderEmail && model.senderEmail.length > 0
-                                    ? ("image://avatar/" + encodeURIComponent(model.senderEmail))
+                                    ? ("image://avatar/rect/" + encodeURIComponent(model.senderEmail))
                                     : ""
                             }
                         }

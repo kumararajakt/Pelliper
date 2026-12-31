@@ -11,9 +11,12 @@
 class AvatarImageResponse : public QQuickImageResponse
 {
 public:
-    AvatarImageResponse(AvatarImageProvider *provider, const QString &email, const QSize &requestedSize)
+    AvatarImageResponse(AvatarImageProvider *provider, const QString &requestId, const QSize &requestedSize)
         : m_provider(provider)
-        , m_email(QUrl::fromPercentEncoding(email.toUtf8()).trimmed().toLower())
+        , m_isRect(requestId.startsWith(QStringLiteral("rect/")))
+        , m_email(QUrl::fromPercentEncoding(
+                      (m_isRect ? requestId.mid(5) : requestId).toUtf8()).trimmed().toLower())
+        , m_cacheKey((m_isRect ? QStringLiteral("rect:") : QStringLiteral("circle:")) + m_email)
         , m_targetSize(requestedSize.isValid() && requestedSize.width() > 0 ? requestedSize : QSize(72, 72))
     {
         if (m_email.isEmpty()) {
@@ -34,8 +37,8 @@ public:
                 QMetaObject::invokeMethod(this, &AvatarImageResponse::finishEmpty, Qt::QueuedConnection);
                 return;
             }
-            if (m_provider->m_cache.contains(m_email)) {
-                m_image = m_provider->m_cache.value(m_email);
+            if (m_provider->m_cache.contains(m_cacheKey)) {
+                m_image = m_provider->m_cache.value(m_cacheKey);
                 QMetaObject::invokeMethod(this, &AvatarImageResponse::finished, Qt::QueuedConnection);
                 return;
             }
@@ -110,13 +113,18 @@ private:
 
         const int side = qMax(36, m_targetSize.width());
         QImage scaled = src.scaled(side, side, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-        QImage circular(side, side, QImage::Format_ARGB32_Premultiplied);
-        circular.fill(Qt::transparent);
+        QImage shaped(side, side, QImage::Format_ARGB32_Premultiplied);
+        shaped.fill(Qt::transparent);
 
-        QPainter p(&circular);
+        QPainter p(&shaped);
         p.setRenderHint(QPainter::Antialiasing, true);
         QPainterPath path;
-        path.addEllipse(0, 0, side, side);
+        if (m_isRect) {
+            const qreal radius = side * 0.2;
+            path.addRoundedRect(0, 0, side, side, radius, radius);
+        } else {
+            path.addEllipse(0, 0, side, side);
+        }
         p.setClipPath(path);
         const int sx = (scaled.width() - side) / 2;
         const int sy = (scaled.height() - side) / 2;
@@ -128,14 +136,16 @@ private:
             if (m_provider->m_cache.size() > 500) {
                 m_provider->m_cache.clear();
             }
-            m_provider->m_cache.insert(m_email, circular);
+            m_provider->m_cache.insert(m_cacheKey, shaped);
         }
-        m_image = circular;
+        m_image = shaped;
         Q_EMIT finished();
     }
 
     AvatarImageProvider *m_provider = nullptr;
+    bool m_isRect = false;
     QString m_email;
+    QString m_cacheKey;
     QSize m_targetSize;
     QNetworkReply *m_reply = nullptr;
     QImage m_image;
