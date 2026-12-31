@@ -30,6 +30,11 @@ Controls.ScrollView {
         textFormat: TextEdit.RichText
         text: fallbackRoot.richText ? fallbackRoot.htmlContent : fallbackRoot.linkifyPlainText(fallbackRoot.htmlContent)
         background: null
-        onLinkActivated: (link) => Qt.openUrlExternally(link)
+        onLinkActivated: (link) => {
+            const s = (link || "").toString().trim().toLowerCase()
+            if (s.startsWith("https://") || s.startsWith("http://") || s.startsWith("mailto:")) {
+                Qt.openUrlExternally(link)
+            }
+        }
     }
 }

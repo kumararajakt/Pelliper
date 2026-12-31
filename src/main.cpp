@@ -41,7 +41,7 @@ int main(int argc, char *argv[])
 #ifdef HAVE_WEBENGINE
     QWebEngineUrlScheme cidScheme("pelliper-cid");
     cidScheme.setSyntax(QWebEngineUrlScheme::Syntax::Path);
-    cidScheme.setFlags(QWebEngineUrlScheme::SecureScheme | QWebEngineUrlScheme::LocalAccessAllowed);
+    cidScheme.setFlags(QWebEngineUrlScheme::SecureScheme);
     QWebEngineUrlScheme::registerScheme(cidScheme);
     QtWebEngineQuick::initialize();
 #endif

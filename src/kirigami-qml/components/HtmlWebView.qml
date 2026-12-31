@@ -12,11 +12,17 @@ Item {
     property bool forceOriginalColors: false
     readonly property bool hasRemoteImages: /(<img\b[^>]*\bsrc\s*=\s*["']?\s*https?:\/\/|url\(\s*["']?\s*https?:\/\/)/i.test(htmlContent || "")
 
+    function isSafeExternalUrl(url) {
+        const s = (url || "").toString().trim().toLowerCase()
+        return s.startsWith("https://") || s.startsWith("http://") || s.startsWith("mailto:")
+    }
+
     function reloadHtml() {
         const body = htmlContent || ""
-        const csp = allowRemoteImages
-            ? ""
-            : "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data: file: pelliper-cid:;\">"
+        const imgSrc = allowRemoteImages
+            ? "data: pelliper-cid: https: http:"
+            : "data: pelliper-cid:"
+        const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src " + imgSrc + ";\">"
         const wrapped = "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" + csp
             + "<style>html,body{background:#ffffff;color:#1b2420;margin:0;padding:12px;"
             + "font-family:system-ui,-apple-system,sans-serif;overflow-wrap:break-word;}"
@@ -36,17 +42,21 @@ Item {
         settings.forceDarkMode: webRoot.isDarkTheme && !webRoot.forceOriginalColors
         settings.javascriptEnabled: false
         settings.localContentCanAccessRemoteUrls: webRoot.allowRemoteImages
-        settings.localContentCanAccessFileUrls: true
+        settings.localContentCanAccessFileUrls: false
 
         onNavigationRequested: (request) => {
             if (request.navigationType === WebEngineNavigationRequest.LinkClickedNavigation) {
                 request.reject()
-                Qt.openUrlExternally(request.url)
+                if (webRoot.isSafeExternalUrl(request.url)) {
+                    Qt.openUrlExternally(request.url)
+                }
             }
         }
 
         onNewWindowRequested: (request) => {
-            Qt.openUrlExternally(request.requestedUrl)
+            if (webRoot.isSafeExternalUrl(request.requestedUrl)) {
+                Qt.openUrlExternally(request.requestedUrl)
+            }
         }
     }
 }

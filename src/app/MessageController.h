@@ -104,6 +104,7 @@ public:
     Q_INVOKABLE void openAttachment(qint64 attachmentId);
     Q_INVOKABLE void saveAttachmentAs(qint64 attachmentId, const QUrl &destFileUrl);
     Q_INVOKABLE void saveAllAttachments(const QUrl &destDirUrl);
+    static QString sanitizeAttachmentFilename(const QString &rawName);
     Q_INVOKABLE void saveDraft(qint64 draftId,
                                qint64 accountId,
                                const QString &to,

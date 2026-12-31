@@ -1,14 +1,19 @@
 #include "MessageController.h"
 #include "../ipc/DaemonClient.h"
+#ifdef HAVE_WEBENGINE
+#include "../web/CidSchemeHandler.h"
+#endif
 
 #include <QClipboard>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QPdfWriter>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTextDocument>
 
@@ -251,25 +256,76 @@ void MessageController::saveAttachmentAs(qint64 attachmentId, const QUrl &destFi
     }
 }
 
+QString MessageController::sanitizeAttachmentFilename(const QString &rawName)
+{
+    QString normalized = rawName;
+    normalized.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    normalized.remove(QLatin1Char('\0'));
+
+    QString base = QFileInfo(normalized).fileName().trimmed();
+    while (base.startsWith(QLatin1Char('.'))) {
+        base.remove(0, 1);
+    }
+    base = base.trimmed();
+
+    QString cleaned;
+    cleaned.reserve(base.size());
+    for (const QChar &ch : std::as_const(base)) {
+        if (ch == QLatin1Char('/') || ch == QLatin1Char('\\')
+            || ch.unicode() < 0x20 || ch.unicode() == 0x7f) {
+            continue;
+        }
+        cleaned.append(ch);
+    }
+    if (cleaned.isEmpty() || cleaned == QStringLiteral(".") || cleaned == QStringLiteral("..")) {
+        return QStringLiteral("attachment");
+    }
+    return cleaned;
+}
+
 void MessageController::saveAllAttachments(const QUrl &destDirUrl)
 {
-    const QString dirPath = destDirUrl.toLocalFile();
-    if (dirPath.isEmpty()) {
+    if (!destDirUrl.isLocalFile()) {
         return;
     }
-    const QDir dir(dirPath);
+    const QString dirPath = destDirUrl.toLocalFile();
+    const QFileInfo dirInfo(dirPath);
+    const QString canonicalDir = dirInfo.canonicalFilePath();
+    if (dirPath.isEmpty() || !dirInfo.isDir() || canonicalDir.isEmpty()) {
+        return;
+    }
+
+    const QDir dir(canonicalDir);
+    QSet<QString> reservedNames;
     for (const QVariant &v : std::as_const(m_attachments)) {
         const QVariantMap m = v.toMap();
         if (m.value(QStringLiteral("is_inline")).toBool()) {
             continue;
         }
         const qint64 attId = m.value(QStringLiteral("id")).toLongLong();
-        const QString fname = m.value(QStringLiteral("filename"), QStringLiteral("attachment")).toString();
+        const QString safeName = sanitizeAttachmentFilename(
+            m.value(QStringLiteral("filename"), QStringLiteral("attachment")).toString());
+
+        QString candidate = safeName;
+        const QFileInfo nameInfo(safeName);
+        const QString stem = nameInfo.completeBaseName().isEmpty() ? safeName : nameInfo.completeBaseName();
+        const QString ext = nameInfo.suffix().isEmpty() ? QString() : (QLatin1Char('.') + nameInfo.suffix());
+        int suffixNum = 1;
+        while (reservedNames.contains(candidate) || QFileInfo::exists(dir.filePath(candidate))) {
+            candidate = QStringLiteral("%1 (%2)%3").arg(stem).arg(suffixNum++).arg(ext);
+        }
+
+        const QString destPath = dir.filePath(candidate);
+        if (QFileInfo(destPath).dir().canonicalPath() != canonicalDir) {
+            continue;
+        }
+        reservedNames.insert(candidate);
+
         QJsonObject params;
         params.insert(QStringLiteral("attachment_id"), attId);
         const int reqId = m_client->sendRequest(QStringLiteral("attachment.get"), params);
         if (reqId > 0) {
-            m_pendingAttAction.insert(reqId, dir.filePath(fname));
+            m_pendingAttAction.insert(reqId, destPath);
         }
     }
 }
@@ -650,7 +706,15 @@ QString MessageController::resolveInlineCids(const QString &html) const
     }
     QString out = html;
     for (auto it = m_inlineCidPaths.constBegin(); it != m_inlineCidPaths.constEnd(); ++it) {
-        const QString url = QStringLiteral("pelliper-cid:///%1").arg(it.value());
+#ifdef HAVE_WEBENGINE
+        const QString token = CidSchemeHandler::registerFile(it.value());
+        if (token.isEmpty()) {
+            continue;
+        }
+        const QString url = QStringLiteral("pelliper-cid:///%1").arg(token);
+#else
+        const QString url = QUrl::fromLocalFile(it.value()).toString();
+#endif
         out.replace(QStringLiteral("cid:%1").arg(it.key()), url, Qt::CaseInsensitive);
     }
     return out;
