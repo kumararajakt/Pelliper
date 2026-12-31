@@ -11,6 +11,10 @@
 #include <QQuickStyle>
 #include <QWindow>
 
+#ifndef PELLIPER_VERSION
+#define PELLIPER_VERSION "0.1.7"
+#endif
+
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
@@ -18,7 +22,7 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationDomain(QStringLiteral("pelliper.com"));
     QApplication::setApplicationName(QStringLiteral("pelliper-contacts"));
     QApplication::setApplicationDisplayName(QStringLiteral("Contacts"));
-    QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QApplication::setApplicationVersion(QStringLiteral(PELLIPER_VERSION));
     QApplication::setDesktopFileName(QStringLiteral("com.pelliper.Contacts"));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("com.pelliper.Contacts"),
                                                  QIcon(QStringLiteral(":/icons/pelliper-contacts.svg"))));

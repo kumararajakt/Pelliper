@@ -137,6 +137,22 @@ void ThreadListModel::setSortOrder(const QString &sortOrder)
     endResetModel();
 }
 
+void ThreadListModel::setClockFormat(const QString &clockFormat)
+{
+    const bool use24 = (clockFormat == QStringLiteral("24h"));
+    if (m_use24Hour == use24) {
+        return;
+    }
+    m_use24Hour = use24;
+    if (m_items.isEmpty()) {
+        return;
+    }
+    for (ThreadItem &it : m_items) {
+        it.timestampText = formatTimestamp(it.dateTs, m_use24Hour);
+    }
+    Q_EMIT dataChanged(index(0), index(m_items.size() - 1), { TimestampTextRole });
+}
+
 void ThreadListModel::requestBody(qint64 accountId, qint64 messageId)
 {
     QJsonObject params;
@@ -207,7 +223,7 @@ void ThreadListModel::onResponse(int id, const QJsonObject &result, const QJsonO
     const QJsonArray arr = result.value(QStringLiteral("messages")).toArray();
     m_hasMore = (arr.size() >= m_currentLimit);
 
-    auto makeItem = [](const QJsonObject &m) {
+    auto makeItem = [this](const QJsonObject &m) {
         const int flags = m.value(QStringLiteral("flags_bitmask")).toInt();
         return ThreadItem{
             m.value(QStringLiteral("id")).toInteger(),
@@ -217,7 +233,7 @@ void ThreadListModel::onResponse(int id, const QJsonObject &result, const QJsonO
             extractEmail(m.value(QStringLiteral("from_json")).toString()),
             m.value(QStringLiteral("subject")).toString(),
             m.value(QStringLiteral("snippet")).toString(),
-            formatTimestamp(m.value(QStringLiteral("date_ts")).toInteger()),
+            formatTimestamp(m.value(QStringLiteral("date_ts")).toInteger(), m_use24Hour),
             m.value(QStringLiteral("date_ts")).toInteger(),
             m.value(QStringLiteral("size_bytes")).toInteger(),
             (flags & 1) == 0,
@@ -282,7 +298,7 @@ void ThreadListModel::onNotification(const QString &method, const QJsonObject &p
                     extractEmail(m.value(QStringLiteral("from_json")).toString()),
                     m.value(QStringLiteral("subject")).toString(),
                     m.value(QStringLiteral("snippet")).toString(),
-                    formatTimestamp(m.value(QStringLiteral("date_ts")).toInteger()),
+                    formatTimestamp(m.value(QStringLiteral("date_ts")).toInteger(), m_use24Hour),
                     m.value(QStringLiteral("date_ts")).toInteger(),
                     m.value(QStringLiteral("size_bytes")).toInteger(),
                     (flags & 1) == 0,
@@ -312,14 +328,14 @@ void ThreadListModel::onNotification(const QString &method, const QJsonObject &p
     }
 }
 
-QString ThreadListModel::formatTimestamp(qint64 epochSecs)
+QString ThreadListModel::formatTimestamp(qint64 epochSecs, bool use24Hour)
 {
     if (epochSecs <= 0) {
         return {};
     }
     const QDateTime dt = QDateTime::fromSecsSinceEpoch(epochSecs);
     if (dt.date() == QDate::currentDate()) {
-        return dt.toString(QStringLiteral("h:mm AP"));
+        return dt.toString(use24Hour ? QStringLiteral("HH:mm") : QStringLiteral("h:mm AP"));
     }
     return dt.toString(QStringLiteral("MMM d"));
 }

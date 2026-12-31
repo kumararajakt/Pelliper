@@ -36,6 +36,10 @@
 #include "web/CidSchemeHandler.h"
 #endif
 
+#ifndef PELLIPER_VERSION
+#define PELLIPER_VERSION "0.1.7"
+#endif
+
 int main(int argc, char *argv[])
 {
 #ifdef HAVE_WEBENGINE
@@ -53,7 +57,7 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("Pelliper"));
     QCoreApplication::setApplicationName(QStringLiteral("pelliper"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(PELLIPER_VERSION));
     QGuiApplication::setDesktopFileName(QStringLiteral("com.pelliper.Pelliper"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("mail-client"),
                                        QIcon(QStringLiteral(":/icons/pelliper.svg"))));
@@ -95,17 +99,34 @@ int main(int argc, char *argv[])
     }
 
     AppSettings appSettings;
+    const QFont baseAppFont = app.font();
+    const double basePointSize = baseAppFont.pointSizeF() > 0 ? baseAppFont.pointSizeF() : 10.0;
+    auto applyTextScale = [&app, baseAppFont, basePointSize, &appSettings]() {
+        QFont scaled = baseAppFont;
+        scaled.setPointSizeF(basePointSize * appSettings.textScale());
+        app.setFont(scaled);
+    };
+    applyTextScale();
+    QObject::connect(&appSettings, &AppSettings::textScaleChanged, &app, applyTextScale);
+
     DaemonClient daemonClient;
     AccountController accountController(&daemonClient);
     CalendarController calendarController(&daemonClient);
     MessageController messageController(&daemonClient);
-    NotificationService notificationService(&daemonClient);
+    messageController.setClockFormat(appSettings.clockFormat());
+    NotificationService notificationService(&daemonClient, &appSettings);
     FolderModel folderModel(&daemonClient);
     folderModel.setFolderMode(appSettings.folderMode());
     ThreadListModel threadListModel(&daemonClient);
+    threadListModel.setClockFormat(appSettings.clockFormat());
 
     QObject::connect(&appSettings, &AppSettings::folderModeChanged, &folderModel, [&appSettings, &folderModel]() {
         folderModel.setFolderMode(appSettings.folderMode());
+    });
+    QObject::connect(&appSettings, &AppSettings::clockFormatChanged, &app, [&appSettings, &threadListModel, &messageController]() {
+        const QString fmt = appSettings.clockFormat();
+        threadListModel.setClockFormat(fmt);
+        messageController.setClockFormat(fmt);
     });
 
     daemonClient.connectToDaemon();

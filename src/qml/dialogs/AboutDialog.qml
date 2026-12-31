@@ -80,6 +80,13 @@ Controls.Dialog {
             }
 
             Controls.Label {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Version %1").arg(Qt.application.version)
+                color: Theme.disabledTextColor
+                font.pixelSize: 12
+            }
+
+            Controls.Label {
                 Layout.fillWidth: true
                 text: qsTr("Independent Qt email client backed by pelliper-daemon.")
                 color: Theme.disabledTextColor

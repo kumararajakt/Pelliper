@@ -67,6 +67,7 @@ public:
                               const QString &folderRole = QString());
     Q_INVOKABLE void loadMore();
     Q_INVOKABLE void setSortOrder(const QString &sortOrder);
+    void setClockFormat(const QString &clockFormat);
     Q_INVOKABLE void requestBody(qint64 accountId, qint64 messageId);
     Q_INVOKABLE void prefetchRange(int firstRow, int lastRow);
     Q_INVOKABLE void removeMessageOptimistic(qint64 messageId);
@@ -82,7 +83,7 @@ private Q_SLOTS:
     void onNotification(const QString &method, const QJsonObject &params);
 
 private:
-    static QString formatTimestamp(qint64 epochSecs);
+    static QString formatTimestamp(qint64 epochSecs, bool use24Hour);
     static QString formatDateGroup(qint64 epochSecs);
     static QString extractSender(const QString &fromJson);
     static QString extractEmail(const QString &fromJson);
@@ -93,6 +94,7 @@ private:
     qint64 m_activeSearchId = 0;
     bool m_searchingServer = false;
     bool m_syncing = false;
+    bool m_use24Hour = false;
     int m_currentLimit = 100;
     bool m_hasMore = true;
     bool m_loadingMore = false;

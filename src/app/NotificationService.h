@@ -2,9 +2,11 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QPointer>
 #include <QSet>
 #include <QString>
 
+class AppSettings;
 class DaemonClient;
 
 class NotificationService : public QObject
@@ -12,7 +14,7 @@ class NotificationService : public QObject
     Q_OBJECT
 
 public:
-    explicit NotificationService(DaemonClient *client, QObject *parent = nullptr);
+    explicit NotificationService(DaemonClient *client, AppSettings *settings = nullptr, QObject *parent = nullptr);
 
 Q_SIGNALS:
     void openWindowRequested();
@@ -24,6 +26,7 @@ private Q_SLOTS:
 #endif
 
 private:
+    QPointer<AppSettings> m_settings;
     QSet<QString> m_notifiedKeys;
 #ifndef PELLIPER_USE_KDE
     uint m_lastNotificationId = 0;

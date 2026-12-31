@@ -88,6 +88,8 @@ qt_add_resources(pelliper "pelliper_icons"
     FILES ../packaging/com.pelliper.Pelliper.svg
 )
 
+target_compile_definitions(pelliper PRIVATE PELLIPER_VERSION="${PROJECT_VERSION}")
+
 target_link_libraries(pelliper PRIVATE
     Qt6::Core
     Qt6::Gui
@@ -153,6 +155,8 @@ qt_add_resources(pelliper-calendar "pelliper_calendar_icons"
     FILES ../packaging/com.pelliper.Calendar.svg
 )
 
+target_compile_definitions(pelliper-calendar PRIVATE PELLIPER_VERSION="${PROJECT_VERSION}")
+
 target_link_libraries(pelliper-calendar PRIVATE
     Qt6::Core
     Qt6::Gui
@@ -196,6 +200,8 @@ qt_add_resources(pelliper-contacts "pelliper_contacts_icons"
     PREFIX "/icons"
     FILES ../packaging/com.pelliper.Contacts.svg
 )
+
+target_compile_definitions(pelliper-contacts PRIVATE PELLIPER_VERSION="${PROJECT_VERSION}")
 
 target_link_libraries(pelliper-contacts PRIVATE
     Qt6::Core

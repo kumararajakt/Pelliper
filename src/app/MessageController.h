@@ -75,6 +75,7 @@ public:
     QVariantList contactSuggestions() const { return m_contactSuggestions; }
 
     Q_INVOKABLE void openMessage(qint64 accountId, qint64 messageId);
+    void setClockFormat(const QString &clockFormat);
     Q_INVOKABLE void toggleRead(qint64 messageId, bool markRead);
     Q_INVOKABLE void toggleStar(qint64 messageId, bool star);
     Q_INVOKABLE void archiveMessage(qint64 messageId);
@@ -139,9 +140,13 @@ private Q_SLOTS:
 private:
     static QString formatAddressList(const QString &jsonStr);
     static void extractFirstAddress(const QString &jsonStr, QString &nameOut, QString &addrOut);
+    QString formatFullDate(qint64 epochSecs) const;
+    QString formatShortDate(qint64 epochSecs) const;
     QString resolveInlineCids(const QString &html) const;
 
     DaemonClient *m_client = nullptr;
+    bool m_use24Hour = false;
+    qint64 m_dateTs = 0;
     int m_getReqId = -1;
     int m_draftSaveReqId = -1;
     int m_rawReqId = -1;

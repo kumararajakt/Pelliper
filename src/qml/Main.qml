@@ -69,17 +69,15 @@ Controls.ApplicationWindow {
     }
 
     function openCalendarWindow() {
-        if (appSettings.launchCalendarApp()) {
-            return
-        }
-        const comp = Qt.createComponent("windows/CalendarWindow.qml")
-        if (comp.status === Component.Ready) {
-            comp.createObject(root)
+        if (!appSettings.launchCalendarApp()) {
+            root.showPassiveNotification(qsTr("Unable to launch Pelliper Calendar"), "long")
         }
     }
 
     function openContactsWindow() {
-        appSettings.launchContactsApp()
+        if (!appSettings.launchContactsApp()) {
+            root.showPassiveNotification(qsTr("Unable to launch Pelliper Contacts"), "long")
+        }
     }
 
     function isTextInputFocused() {

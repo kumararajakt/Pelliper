@@ -11,6 +11,10 @@
 #include "app/CalendarController.h"
 #include "ipc/DaemonClient.h"
 
+#ifndef PELLIPER_VERSION
+#define PELLIPER_VERSION "0.1.7"
+#endif
+
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
@@ -18,7 +22,7 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationName(QStringLiteral("Pelliper"));
     QCoreApplication::setApplicationName(QStringLiteral("pelliper-calendar"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Calendar"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(PELLIPER_VERSION));
     QGuiApplication::setDesktopFileName(QStringLiteral("com.pelliper.Calendar"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("x-office-calendar"),
                                        QIcon(QStringLiteral(":/icons/pelliper-calendar.svg"))));

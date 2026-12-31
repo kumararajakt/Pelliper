@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(pelliper VERSION 0.1.0 LANGUAGES CXX)
+project(pelliper VERSION 0.1.7 LANGUAGES CXX)
 
 option(PELLIPER_USE_KDE "Build with KDE Frameworks and Kirigami UI" OFF)
 
@@ -41,7 +41,7 @@ if(NOT PELLIPER_USE_KDE AND POLICY QTP0001)
     qt_policy(SET QTP0001 NEW)
 endif()
 
-find_package(Qt6 COMPONENTS WebEngineQuick QUIET)
+find_package(Qt6WebEngineQuick QUIET)
 
 if(PELLIPER_USE_KDE)
     find_package(KF6 REQUIRED COMPONENTS

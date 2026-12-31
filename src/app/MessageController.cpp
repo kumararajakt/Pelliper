@@ -45,6 +45,44 @@ void MessageController::openMessage(qint64 accountId, qint64 messageId)
     m_getReqId = m_client->sendRequest(QStringLiteral("message.get"), params);
 }
 
+void MessageController::setClockFormat(const QString &clockFormat)
+{
+    const bool use24 = (clockFormat == QStringLiteral("24h"));
+    if (m_use24Hour == use24) {
+        return;
+    }
+    m_use24Hour = use24;
+    if (m_messageId <= 0) {
+        return;
+    }
+    m_dateText = formatFullDate(m_dateTs);
+    for (QVariant &entryVar : m_threadMessages) {
+        QVariantMap entry = entryVar.toMap();
+        const qint64 mts = entry.value(QStringLiteral("dateTs")).toLongLong();
+        entry.insert(QStringLiteral("dateText"), formatShortDate(mts));
+        entryVar = entry;
+    }
+    Q_EMIT messageChanged();
+}
+
+QString MessageController::formatFullDate(qint64 epochSecs) const
+{
+    if (epochSecs <= 0) {
+        return {};
+    }
+    return QDateTime::fromSecsSinceEpoch(epochSecs).toString(
+        m_use24Hour ? QStringLiteral("ddd, MMM d, yyyy HH:mm") : QStringLiteral("ddd, MMM d, yyyy h:mm AP"));
+}
+
+QString MessageController::formatShortDate(qint64 epochSecs) const
+{
+    if (epochSecs <= 0) {
+        return {};
+    }
+    return QDateTime::fromSecsSinceEpoch(epochSecs).toString(
+        m_use24Hour ? QStringLiteral("MMM d, HH:mm") : QStringLiteral("MMM d, h:mm AP"));
+}
+
 void MessageController::toggleRead(qint64 messageId, bool markRead)
 {
     QJsonObject params;
@@ -555,8 +593,8 @@ void MessageController::onResponse(int id, const QJsonObject &result, const QJso
     m_ccText = formatAddressList(m.value(QStringLiteral("cc_json")).toString());
     m_bccText = formatAddressList(m.value(QStringLiteral("bcc_json")).toString());
 
-    const qint64 ts = m.value(QStringLiteral("date_ts")).toInteger();
-    m_dateText = ts > 0 ? QDateTime::fromSecsSinceEpoch(ts).toString(QStringLiteral("ddd, MMM d, yyyy h:mm AP")) : QString();
+    m_dateTs = m.value(QStringLiteral("date_ts")).toInteger();
+    m_dateText = formatFullDate(m_dateTs);
 
     m_textPlain = m.value(QStringLiteral("text_plain")).toString();
     m_rawTextHtml = m.value(QStringLiteral("text_html")).toString();
@@ -630,8 +668,8 @@ void MessageController::onResponse(int id, const QJsonObject &result, const QJso
         entry.insert(QStringLiteral("id"), tm.value(QStringLiteral("id")).toInteger());
         entry.insert(QStringLiteral("senderName"), sName);
         entry.insert(QStringLiteral("senderAddress"), sAddr);
-        entry.insert(QStringLiteral("dateText"),
-                     mts > 0 ? QDateTime::fromSecsSinceEpoch(mts).toString(QStringLiteral("MMM d, h:mm AP")) : QString());
+        entry.insert(QStringLiteral("dateTs"), mts);
+        entry.insert(QStringLiteral("dateText"), formatShortDate(mts));
         entry.insert(QStringLiteral("snippet"), tm.value(QStringLiteral("snippet")).toString());
         entry.insert(QStringLiteral("textPlain"), tm.value(QStringLiteral("text_plain")).toString());
         entry.insert(QStringLiteral("textHtml"), tm.value(QStringLiteral("text_html")).toString());

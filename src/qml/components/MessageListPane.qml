@@ -162,7 +162,23 @@ ColumnLayout {
         { op: "subject:", hint: qsTr("an email subject") }
     ]
 
-    onActiveFolderIdChanged: messageList.resetScrollOnNextReset = true
+    Timer {
+        id: markReadTimer
+        property double pendingMessageId: 0
+        property bool pendingStarred: false
+        onTriggered: {
+            if (pendingMessageId > 0 && listPane.selectedMessageId === pendingMessageId) {
+                messageController.toggleRead(pendingMessageId, true)
+                threadListModel.updateFlagsOptimistic(pendingMessageId, false, pendingStarred)
+            }
+            pendingMessageId = 0
+        }
+    }
+
+    onActiveFolderIdChanged: {
+        markReadTimer.stop()
+        messageList.resetScrollOnNextReset = true
+    }
     onActiveFolderRoleChanged: messageList.resetScrollOnNextReset = true
 
     Timer {
@@ -1224,9 +1240,18 @@ ColumnLayout {
                         return
                     }
                     listPane.selectedMessageId = model.messageId
+                    markReadTimer.stop()
                     if (model.unread) {
-                        messageController.toggleRead(model.messageId, true)
-                        threadListModel.updateFlagsOptimistic(model.messageId, false, model.starred)
+                        const delay = appSettings.markReadDelay
+                        if (delay === "immediately") {
+                            messageController.toggleRead(model.messageId, true)
+                            threadListModel.updateFlagsOptimistic(model.messageId, false, model.starred)
+                        } else if (delay === "2s" || delay === "5s") {
+                            markReadTimer.pendingMessageId = model.messageId
+                            markReadTimer.pendingStarred = model.starred
+                            markReadTimer.interval = (delay === "5s") ? 5000 : 2000
+                            markReadTimer.restart()
+                        }
                     }
                     listPane.messageSelected(model.accountId, model.messageId, model.senderName, model.subject, model.snippet)
                 }

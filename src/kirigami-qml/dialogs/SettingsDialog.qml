@@ -828,6 +828,13 @@ Controls.Dialog {
                             onValueModified: appSettings.proxyPort = value
                         }
                     }
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        text: i18n("Applies to UI network requests (such as avatars and embedded web content). Mail, Calendar, and Contacts daemon sync uses system HTTP_PROXY / HTTPS_PROXY environment variables.")
+                        color: Theme.disabledTextColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        wrapMode: Text.WordWrap
+                    }
                 }
             }
 
@@ -839,7 +846,7 @@ Controls.Dialog {
                     spacing: Theme.largeSpacing
                     Controls.Label { text: i18n("About Pelliper"); font.bold: true; font.pixelSize: 18; color: Theme.textColor }
                     Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separatorColor }
-                    Controls.Label { text: i18n("Pelliper Email Client v0.1.0") }
+                    Controls.Label { text: i18n("Pelliper Email Client v%1", Qt.application.version) }
                     Controls.Label { text: i18n("Independent Qt 6 / QML desktop client backed by pelliper-daemon (Rust)."); wrapMode: Text.WordWrap }
                 }
             }

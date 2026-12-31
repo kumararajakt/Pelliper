@@ -1,4 +1,5 @@
 #include "NotificationService.h"
+#include "AppSettings.h"
 #include "../ipc/DaemonClient.h"
 
 #include <QJsonArray>
@@ -14,8 +15,9 @@
 #include <QVariantMap>
 #endif
 
-NotificationService::NotificationService(DaemonClient *client, QObject *parent)
+NotificationService::NotificationService(DaemonClient *client, AppSettings *settings, QObject *parent)
     : QObject(parent)
+    , m_settings(settings)
 {
     connect(client, &DaemonClient::notificationReceived, this, &NotificationService::onNotification);
 
@@ -36,11 +38,18 @@ void NotificationService::onNotification(const QString &method, const QJsonObjec
         return;
     }
 
+    const bool importantOnly = m_settings && m_settings->notificationScope() == QStringLiteral("important");
+    const bool playSound = !m_settings || m_settings->notificationSound();
+
     const QJsonArray summaries = params.value(QStringLiteral("summaries")).toArray();
     QJsonArray unreadSummaries;
     for (const auto &v : summaries) {
         const QJsonObject obj = v.toObject();
-        if ((obj.value(QStringLiteral("flags_bitmask")).toInt() & 1) != 0) {
+        const int flags = obj.value(QStringLiteral("flags_bitmask")).toInt();
+        if ((flags & 1) != 0) {
+            continue;
+        }
+        if (importantOnly && (flags & 2) == 0) {
             continue;
         }
         const QString key = QStringLiteral("%1|%2|%3|%4")
@@ -73,6 +82,9 @@ void NotificationService::onNotification(const QString &method, const QJsonObjec
                         : subject);
     notif->setText(snippet.isEmpty() ? subject : snippet);
     notif->setIconName(QStringLiteral("mail-receive"));
+    if (!playSound) {
+        notif->setHint(QStringLiteral("suppress-sound"), true);
+    }
 
     auto *openAction = notif->addAction(i18n("Open"));
     connect(openAction, &KNotificationAction::activated, this, &NotificationService::openWindowRequested);
@@ -95,7 +107,10 @@ void NotificationService::onNotification(const QString &method, const QJsonObjec
     }
 
     const QStringList actions = {QStringLiteral("default"), tr("Open")};
-    const QVariantMap hints = {{QStringLiteral("desktop-entry"), QStringLiteral("com.pelliper.Pelliper")}};
+    QVariantMap hints = {{QStringLiteral("desktop-entry"), QStringLiteral("com.pelliper.Pelliper")}};
+    if (!playSound) {
+        hints.insert(QStringLiteral("suppress-sound"), true);
+    }
     const QDBusReply<uint> reply = iface.call(QStringLiteral("Notify"),
                                               QStringLiteral("Pelliper"),
                                               m_lastNotificationId,

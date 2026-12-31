@@ -80,6 +80,13 @@ Controls.Dialog {
             }
 
             Controls.Label {
+                Layout.alignment: Qt.AlignHCenter
+                text: i18n("Version %1", Qt.application.version)
+                color: Kirigami.Theme.disabledTextColor
+                font.pixelSize: 12
+            }
+
+            Controls.Label {
                 Layout.fillWidth: true
                 text: i18n("Independent Qt/Kirigami email client backed by pelliper-daemon.")
                 color: Kirigami.Theme.disabledTextColor

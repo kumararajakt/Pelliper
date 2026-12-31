@@ -54,11 +54,15 @@ Kirigami.ApplicationWindow {
     }
 
     function openCalendarWindow() {
-        appSettings.launchCalendarApp()
+        if (!appSettings.launchCalendarApp()) {
+            root.showPassiveNotification(i18n("Unable to launch Pelliper Calendar"), "long")
+        }
     }
 
     function openContactsWindow() {
-        appSettings.launchContactsApp()
+        if (!appSettings.launchContactsApp()) {
+            root.showPassiveNotification(i18n("Unable to launch Pelliper Contacts"), "long")
+        }
     }
 
     function isTextInputFocused() {
