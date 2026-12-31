@@ -21,7 +21,7 @@
 #include "ipc/DaemonClient.h"
 
 #ifndef PELLIPER_VERSION
-#define PELLIPER_VERSION "0.1.7"
+#define PELLIPER_VERSION "0.1.8"
 #endif
 
 namespace {

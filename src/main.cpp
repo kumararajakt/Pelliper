@@ -37,7 +37,7 @@
 #endif
 
 #ifndef PELLIPER_VERSION
-#define PELLIPER_VERSION "0.1.7"
+#define PELLIPER_VERSION "0.1.8"
 #endif
 
 int main(int argc, char *argv[])
