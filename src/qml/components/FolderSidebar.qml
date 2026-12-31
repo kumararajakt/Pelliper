@@ -11,7 +11,6 @@ Rectangle {
     property string selectedFolderRole: "inbox"
     property double dialogTargetId: 0
     property string dialogMode: "" // "create" | "rename"
-    property string folderFilterText: ""
     signal folderSelected(var folderId, string folderName, string folderRole)
     signal savedSearchSelected(string query)
 
@@ -95,26 +94,11 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        Item {
-            Layout.fillWidth: true
-            implicitHeight: filterField.implicitHeight + Theme.smallSpacing * 2
-
-            Controls.TextField {
-                id: filterField
-                anchors {
-                    fill: parent
-                    margins: Theme.smallSpacing
-                }
-                placeholderText: qsTr("Filter folders…")
-                text: sidebar.folderFilterText
-                onTextChanged: sidebar.folderFilterText = text
-            }
-        }
-
         ListView {
             id: folderList
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.topMargin: Theme.smallSpacing
             clip: true
             model: folderModel
             Controls.ScrollBar.vertical: Controls.ScrollBar {
@@ -125,11 +109,8 @@ Rectangle {
             delegate: Controls.ItemDelegate {
                 id: folderDelegate
                 width: folderList.width
-                readonly property bool matchesFilter: sidebar.folderFilterText.trim().length === 0
-                    || model.isHeader
-                    || model.name.toLowerCase().indexOf(sidebar.folderFilterText.trim().toLowerCase()) >= 0
                 readonly property bool isHiddenFolder: !model.isHeader && (model.fullPath || "").length > 0 && appSettings.isFolderHidden(model.fullPath)
-                visible: matchesFilter && !isHiddenFolder
+                visible: !isHiddenFolder
                 implicitHeight: visible ? (folderRow.implicitHeight + Theme.mediumSpacing * 2) : 0
                 highlighted: !model.isHeader && ((model.folderId > 0 && model.folderId === sidebar.selectedFolderId)
                     || (model.isUnified && model.folderRole === sidebar.selectedFolderRole && sidebar.selectedFolderId === 0))

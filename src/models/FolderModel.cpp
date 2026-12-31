@@ -1,6 +1,7 @@
 #include "FolderModel.h"
 #include "../ipc/DaemonClient.h"
 
+#include <QByteArray>
 #include <QMap>
 #include <QSettings>
 
@@ -175,13 +176,87 @@ int FolderModel::totalCountFor(qint64 folderId, const QString &folderRole) const
     return total;
 }
 
+QString FolderModel::decodeImapUtf7(const QString &input)
+{
+    if (!input.contains(QLatin1Char('&'))) {
+        return input;
+    }
+
+    QString out;
+    out.reserve(input.size());
+    const qsizetype len = input.size();
+    qsizetype i = 0;
+
+    while (i < len) {
+        if (input.at(i) != QLatin1Char('&')) {
+            out.append(input.at(i++));
+            continue;
+        }
+        const qsizetype dash = input.indexOf(QLatin1Char('-'), i + 1);
+        if (dash < 0) {
+            out.append(input.mid(i));
+            break;
+        }
+        if (dash == i + 1) {
+            out.append(QLatin1Char('&'));
+            i = dash + 1;
+            continue;
+        }
+
+        const QStringView encoded = QStringView(input).mid(i + 1, dash - i - 1);
+        bool validChars = true;
+        QByteArray b64;
+        b64.reserve(encoded.size() + 3);
+        for (const QChar ch : encoded) {
+            const ushort u = ch.unicode();
+            if ((u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z')
+                || (u >= '0' && u <= '9') || u == '+') {
+                b64.append(static_cast<char>(u));
+            } else if (u == ',') {
+                b64.append('/');
+            } else {
+                validChars = false;
+                break;
+            }
+        }
+
+        if (!validChars || b64.size() < 2) {
+            out.append(input.mid(i, dash - i + 1));
+            i = dash + 1;
+            continue;
+        }
+
+        while (b64.size() % 4 != 0) {
+            b64.append('=');
+        }
+        const QByteArray bytes = QByteArray::fromBase64(b64);
+        if (bytes.size() < 2 || (bytes.size() % 2) != 0) {
+            out.append(input.mid(i, dash - i + 1));
+            i = dash + 1;
+            continue;
+        }
+
+        QString decoded;
+        decoded.reserve(bytes.size() / 2);
+        for (qsizetype b = 0; b + 1 < bytes.size(); b += 2) {
+            const ushort codeUnit = (static_cast<uchar>(bytes.at(b)) << 8)
+                | static_cast<uchar>(bytes.at(b + 1));
+            decoded.append(QChar(codeUnit));
+        }
+        out.append(decoded);
+        i = dash + 1;
+    }
+
+    return out;
+}
+
 QString FolderModel::folderNameFor(qint64 folderId, const QString &folderRole) const
 {
     if (folderId > 0) {
         for (const auto &v : m_rawFolders) {
             const QJsonObject f = v.toObject();
             if (f.value(QStringLiteral("id")).toInteger() == folderId) {
-                return f.value(QStringLiteral("name")).toString();
+                return decodeImapUtf7(f.value(QStringLiteral("name")).toString());
             }
         }
     }
@@ -320,7 +395,7 @@ void FolderModel::rebuildProjection()
             f.value(QStringLiteral("id")).toInteger(),
             aid,
             email,
-            f.value(QStringLiteral("name")).toString(),
+            decodeImapUtf7(f.value(QStringLiteral("name")).toString()),
             fp,
             effectiveGmailPath(fp),
             delim.isEmpty() ? QStringLiteral("/") : delim,

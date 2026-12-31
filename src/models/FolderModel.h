@@ -66,6 +66,7 @@ public:
     Q_INVOKABLE void toggleCollapsed(const QString &key);
     Q_INVOKABLE int totalCountFor(qint64 folderId, const QString &folderRole) const;
     Q_INVOKABLE QString folderNameFor(qint64 folderId, const QString &folderRole) const;
+    static QString decodeImapUtf7(const QString &input);
 
 Q_SIGNALS:
     void folderModeChanged();

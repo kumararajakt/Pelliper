@@ -233,6 +233,24 @@ private Q_SLOTS:
     }
 #endif
 
+    void testDecodeImapUtf7()
+    {
+        QCOMPARE(FolderModel::decodeImapUtf7(QStringLiteral("Cloud &- Infrastructure")),
+                 QStringLiteral("Cloud & Infrastructure"));
+        QCOMPARE(FolderModel::decodeImapUtf7(QStringLiteral("Caf&AOk-")),
+                 QString::fromUtf8("Caf\xC3\xA9"));
+        QCOMPARE(FolderModel::decodeImapUtf7(QStringLiteral("&ZeVnLIqe-")),
+                 QString::fromUtf8("\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E"));
+        QCOMPARE(FolderModel::decodeImapUtf7(QStringLiteral("R&D")),
+                 QStringLiteral("R&D"));
+        QCOMPARE(FolderModel::decodeImapUtf7(QStringLiteral("Q&A - 2026")),
+                 QStringLiteral("Q&A - 2026"));
+        QCOMPARE(FolderModel::decodeImapUtf7(QStringLiteral("A&B-C")),
+                 QStringLiteral("A&B-C"));
+        QCOMPARE(FolderModel::decodeImapUtf7(QStringLiteral("Plain Folder")),
+                 QStringLiteral("Plain Folder"));
+    }
+
     void testFolderModelUnifiedAndHierarchical()
     {
         MockDaemon daemon;
