@@ -250,121 +250,323 @@ void FolderModel::rebuildProjection()
     beginResetModel();
     m_items.clear();
 
-    if (m_folderMode == QStringLiteral("unified")) {
-        const QStringList specialOrder = {
-            QStringLiteral("inbox"),
-            QStringLiteral("important"),
-            QStringLiteral("drafts"),
-            QStringLiteral("sent"),
-            QStringLiteral("archive"),
-            QStringLiteral("spam"),
-            QStringLiteral("trash")
-        };
-        const QMap<QString, QString> specialNames = {
-            { QStringLiteral("inbox"), QStringLiteral("Inbox") },
-            { QStringLiteral("important"), QStringLiteral("Starred") },
-            { QStringLiteral("drafts"), QStringLiteral("Drafts") },
-            { QStringLiteral("sent"), QStringLiteral("Sent") },
-            { QStringLiteral("archive"), QStringLiteral("Archive") },
-            { QStringLiteral("spam"), QStringLiteral("Spam") },
-            { QStringLiteral("trash"), QStringLiteral("Trash") }
-        };
+    const QStringList specialOrder = {
+        QStringLiteral("inbox"),
+        QStringLiteral("important"),
+        QStringLiteral("drafts"),
+        QStringLiteral("sent"),
+        QStringLiteral("archive"),
+        QStringLiteral("spam"),
+        QStringLiteral("trash")
+    };
+    const QMap<QString, QString> specialNames = {
+        { QStringLiteral("inbox"), QStringLiteral("Inbox") },
+        { QStringLiteral("important"), QStringLiteral("Starred") },
+        { QStringLiteral("drafts"), QStringLiteral("Drafts") },
+        { QStringLiteral("sent"), QStringLiteral("Sent") },
+        { QStringLiteral("archive"), QStringLiteral("Archive") },
+        { QStringLiteral("spam"), QStringLiteral("Spam") },
+        { QStringLiteral("trash"), QStringLiteral("Trash") }
+    };
 
-        QMap<QString, int> unifiedUnread;
-        for (const auto &v : m_rawFolders) {
-            const QJsonObject f = v.toObject();
-            const QString role = f.value(QStringLiteral("role")).toString();
-            if (specialNames.contains(role)) {
-                unifiedUnread[role] += f.value(QStringLiteral("unread_count")).toInt();
-            }
+    auto effectiveGmailPath = [](const QString &fp) -> QString {
+        if (fp.startsWith(QStringLiteral("[Gmail]/"), Qt::CaseInsensitive)) {
+            return fp.mid(8);
         }
-
-        if (!m_rawFolders.isEmpty()) {
-            m_items.append(FolderItem{ 0, 0, QStringLiteral("Unified"), QString(), QString(), QString(), QString(), 0, 0, false, true, true, true });
-            for (const QString &r : specialOrder) {
-                m_items.append(FolderItem{
-                    0, 0, specialNames.value(r), QString(), QString(), r, iconForRole(r), unifiedUnread.value(r, 0), 0, false, true, false, true
-                });
-            }
+        if (fp.startsWith(QStringLiteral("[Google Mail]/"), Qt::CaseInsensitive)) {
+            return fp.mid(14);
         }
-    } else {
-        auto effectiveGmailPath = [](const QString &fp) -> QString {
-            if (fp.startsWith(QStringLiteral("[Gmail]/"), Qt::CaseInsensitive)) {
-                return fp.mid(8);
-            }
-            if (fp.startsWith(QStringLiteral("[Google Mail]/"), Qt::CaseInsensitive)) {
-                return fp.mid(14);
-            }
-            return fp;
-        };
-        auto isGmailContainer = [](const QString &fp) -> bool {
-            return fp.compare(QStringLiteral("[Gmail]"), Qt::CaseInsensitive) == 0
-                || fp.compare(QStringLiteral("[Google Mail]"), Qt::CaseInsensitive) == 0;
-        };
+        return fp;
+    };
+    auto isGmailContainer = [](const QString &fp) -> bool {
+        return fp.compare(QStringLiteral("[Gmail]"), Qt::CaseInsensitive) == 0
+            || fp.compare(QStringLiteral("[Google Mail]"), Qt::CaseInsensitive) == 0;
+    };
+    auto isKeyExpanded = [this](const QString &key) -> bool {
+        // Keys prefixed with "uexp:" default to collapsed; all others default to expanded.
+        if (key.startsWith(QStringLiteral("uexp:"))) {
+            return m_collapsedKeys.contains(key);
+        }
+        return !m_collapsedKeys.contains(key);
+    };
 
-        QMap<qint64, QString> accountEmails;
-        QMap<qint64, QVector<FolderItem>> byAccount;
-        for (const auto &v : m_rawFolders) {
-            const QJsonObject f = v.toObject();
-            const qint64 aid = f.value(QStringLiteral("account_id")).toInteger();
-            accountEmails.insert(aid, f.value(QStringLiteral("account_email")).toString());
-            const QString role = f.value(QStringLiteral("role")).toString();
-            const QString fp = f.value(QStringLiteral("full_path")).toString();
-            if (isGmailContainer(fp)) {
+    struct RawFolderEntry {
+        qint64 id = 0;
+        qint64 accountId = 0;
+        QString accountEmail;
+        QString name;
+        QString fullPath;
+        QString effectivePath;
+        QString delimiter;
+        QString role;
+        int unreadCount = 0;
+    };
+
+    QVector<RawFolderEntry> allEntries;
+    allEntries.reserve(m_rawFolders.size());
+    QMap<qint64, QString> accountEmails;
+
+    for (const auto &v : m_rawFolders) {
+        const QJsonObject f = v.toObject();
+        const QString fp = f.value(QStringLiteral("full_path")).toString();
+        if (isGmailContainer(fp)) {
+            continue;
+        }
+        const qint64 aid = f.value(QStringLiteral("account_id")).toInteger();
+        const QString email = f.value(QStringLiteral("account_email")).toString();
+        accountEmails.insert(aid, email);
+        const QString delim = f.value(QStringLiteral("delimiter")).toString(QStringLiteral("/"));
+        allEntries.append(RawFolderEntry{
+            f.value(QStringLiteral("id")).toInteger(),
+            aid,
+            email,
+            f.value(QStringLiteral("name")).toString(),
+            fp,
+            effectiveGmailPath(fp),
+            delim.isEmpty() ? QStringLiteral("/") : delim,
+            f.value(QStringLiteral("role")).toString(),
+            f.value(QStringLiteral("unread_count")).toInt()
+        });
+    }
+
+    const bool unifiedMode = (m_folderMode == QStringLiteral("unified"));
+
+    // Helper to append a sorted hierarchical list of folder items with collapse/expand support.
+    auto appendTreeItems = [this, &isKeyExpanded](const QVector<FolderItem> &sortedItems,
+                                                  const QVector<QString> &effectivePaths,
+                                                  const QVector<QString> &delimiters) {
+        QString collapsedPrefix;
+        for (int i = 0; i < sortedItems.size(); ++i) {
+            FolderItem item = sortedItems[i];
+            if (!collapsedPrefix.isEmpty() && effectivePaths[i].startsWith(collapsedPrefix, Qt::CaseInsensitive)) {
                 continue;
             }
-            const QString delim = f.value(QStringLiteral("delimiter")).toString(QStringLiteral("/"));
-            const QString displayPath = effectiveGmailPath(fp);
-            const int depth = qMax(0, static_cast<int>(displayPath.split(delim, Qt::SkipEmptyParts).size()) - 1);
-            byAccount[aid].append(FolderItem{
-                f.value(QStringLiteral("id")).toInteger(),
-                aid,
-                f.value(QStringLiteral("name")).toString(),
-                fp,
-                QStringLiteral("folder:%1:%2").arg(aid).arg(fp),
-                role,
-                iconForRole(role),
-                f.value(QStringLiteral("unread_count")).toInt(),
+            collapsedPrefix.clear();
+            const QString delim = delimiters[i];
+            const QString childPrefix = effectivePaths[i] + delim;
+            item.hasChildren = (i + 1 < sortedItems.size())
+                && effectivePaths[i + 1].startsWith(childPrefix, Qt::CaseInsensitive);
+            item.expanded = isKeyExpanded(item.collapseKey);
+            if (item.hasChildren && !item.expanded) {
+                collapsedPrefix = childPrefix;
+            }
+            m_items.append(item);
+        }
+    };
+
+    // Track folder IDs claimed under Unified special folders (the special folders themselves
+    // and any subfolders nested beneath them, e.g. Trash/Indeed, [Gmail]/Trash/Naukri).
+    QSet<qint64> claimedInUnified;
+
+    if (unifiedMode && !m_rawFolders.isEmpty()) {
+        // 1. Gather per-account special folders by role.
+        QMap<QString, QVector<RawFolderEntry>> specialByRole;
+        QMap<qint64, QVector<RawFolderEntry>> specialsByAccount;
+        QMap<QString, int> unifiedUnread;
+
+        for (const auto &e : allEntries) {
+            if (specialNames.contains(e.role)) {
+                specialByRole[e.role].append(e);
+                specialsByAccount[e.accountId].append(e);
+                unifiedUnread[e.role] += e.unreadCount;
+                claimedInUnified.insert(e.id);
+            }
+        }
+        // Sort each account's special prefixes longest-first so most specific parent matches first.
+        for (auto it = specialsByAccount.begin(); it != specialsByAccount.end(); ++it) {
+            std::sort(it.value().begin(), it.value().end(), [](const RawFolderEntry &a, const RawFolderEntry &b) {
+                return a.effectivePath.size() > b.effectivePath.size();
+            });
+        }
+
+        // 2. Attach subfolders of special folders (e.g., [Gmail]/Trash/Indeed or Trash/Indeed)
+        //    to their parent (role, accountId) inside the Unified tree.
+        struct SubfolderEntry {
+            RawFolderEntry raw;
+            int relDepth = 0;
+        };
+        QMap<QString, QMap<qint64, QVector<SubfolderEntry>>> roleAccountSubfolders;
+
+        for (const auto &e : allEntries) {
+            if (specialNames.contains(e.role)) {
+                continue;
+            }
+            const auto accSpecials = specialsByAccount.value(e.accountId);
+            for (const auto &sp : accSpecials) {
+                const QString rawPrefix = sp.fullPath + sp.delimiter;
+                const QString effPrefix = sp.effectivePath + sp.delimiter;
+                const QString namePrefix = specialNames.value(sp.role) + sp.delimiter;
+                QString relPath;
+                if (e.fullPath.startsWith(rawPrefix, Qt::CaseInsensitive)) {
+                    relPath = e.fullPath.mid(rawPrefix.size());
+                } else if (e.effectivePath.startsWith(effPrefix, Qt::CaseInsensitive)) {
+                    relPath = e.effectivePath.mid(effPrefix.size());
+                } else if (!namePrefix.isEmpty() && e.effectivePath.startsWith(namePrefix, Qt::CaseInsensitive)) {
+                    relPath = e.effectivePath.mid(namePrefix.size());
+                }
+                if (!relPath.isEmpty()) {
+                    const int relDepth = qMax(0, static_cast<int>(relPath.split(e.delimiter, Qt::SkipEmptyParts).size()) - 1);
+                    roleAccountSubfolders[sp.role][e.accountId].append(SubfolderEntry{ e, relDepth });
+                    claimedInUnified.insert(e.id);
+                    break;
+                }
+            }
+        }
+
+        // 3. Emit Thunderbird-style Unified section.
+        const QString unifiedKey = QStringLiteral("unified");
+        const bool unifiedExpanded = isKeyExpanded(unifiedKey);
+        m_items.append(FolderItem{
+            0, 0, QStringLiteral("Unified"), QString(), unifiedKey, QString(), QString(), 0, 0, true, unifiedExpanded, true, true
+        });
+
+        if (unifiedExpanded) {
+            for (const QString &r : specialOrder) {
+                QVector<RawFolderEntry> roleFolders = specialByRole.value(r);
+                std::sort(roleFolders.begin(), roleFolders.end(), [](const RawFolderEntry &a, const RawFolderEntry &b) {
+                    return a.accountEmail.compare(b.accountEmail, Qt::CaseInsensitive) < 0;
+                });
+
+                const auto &subByAcc = roleAccountSubfolders[r];
+                bool hasSubfolders = false;
+                for (auto it = subByAcc.cbegin(); it != subByAcc.cend(); ++it) {
+                    if (!it.value().isEmpty()) {
+                        hasSubfolders = true;
+                        break;
+                    }
+                }
+                const bool showPerAccountRows = roleFolders.size() > 1;
+                const bool hasChildren = showPerAccountRows || hasSubfolders;
+
+                // Default expanded if this unified folder contains custom subfolders (like Trash/Indeed),
+                // otherwise default collapsed for multi-account per-account breakdown (Thunderbird style).
+                const QString roleKey = hasSubfolders
+                    ? QStringLiteral("unified:%1").arg(r)
+                    : QStringLiteral("uexp:%1").arg(r);
+                const bool roleExpanded = hasChildren ? isKeyExpanded(roleKey) : true;
+
+                m_items.append(FolderItem{
+                    0, 0, specialNames.value(r), QString(), roleKey, r, iconForRole(r),
+                    unifiedUnread.value(r, 0), 0, hasChildren, roleExpanded, false, true
+                });
+
+                if (!hasChildren || !roleExpanded) {
+                    continue;
+                }
+
+                for (const auto &rf : roleFolders) {
+                    QVector<SubfolderEntry> subs = subByAcc.value(rf.accountId);
+                    std::sort(subs.begin(), subs.end(), [](const SubfolderEntry &a, const SubfolderEntry &b) {
+                        return a.raw.effectivePath.compare(b.raw.effectivePath, Qt::CaseInsensitive) < 0;
+                    });
+
+                    int subBaseDepth = 1;
+                    bool showSubs = true;
+
+                    if (showPerAccountRows) {
+                        const QString accRoleKey = QStringLiteral("unified:%1:%2").arg(r).arg(rf.accountId);
+                        const bool accHasChildren = !subs.isEmpty();
+                        const bool accRoleExpanded = accHasChildren ? isKeyExpanded(accRoleKey) : true;
+                        const QString accLabel = rf.accountEmail.isEmpty()
+                            ? QStringLiteral("Account %1").arg(rf.accountId)
+                            : rf.accountEmail;
+                        m_items.append(FolderItem{
+                            rf.id, rf.accountId, accLabel, rf.fullPath, accRoleKey,
+                            rf.role, iconForRole(rf.role), rf.unreadCount,
+                            1, accHasChildren, accRoleExpanded, false, false
+                        });
+                        subBaseDepth = 2;
+                        showSubs = accRoleExpanded;
+                    }
+
+                    if (showSubs && !subs.isEmpty()) {
+                        QVector<FolderItem> subItems;
+                        QVector<QString> subEffPaths;
+                        QVector<QString> subDelims;
+                        subItems.reserve(subs.size());
+                        subEffPaths.reserve(subs.size());
+                        subDelims.reserve(subs.size());
+                        for (const auto &sub : subs) {
+                            subItems.append(FolderItem{
+                                sub.raw.id,
+                                sub.raw.accountId,
+                                sub.raw.name,
+                                sub.raw.fullPath,
+                                QStringLiteral("folder:%1:%2").arg(sub.raw.accountId).arg(sub.raw.fullPath),
+                                sub.raw.role,
+                                iconForRole(sub.raw.role),
+                                sub.raw.unreadCount,
+                                subBaseDepth + sub.relDepth,
+                                false,
+                                true,
+                                false,
+                                false
+                            });
+                            subEffPaths.append(sub.raw.effectivePath);
+                            subDelims.append(sub.raw.delimiter);
+                        }
+                        appendTreeItems(subItems, subEffPaths, subDelims);
+                    }
+                }
+            }
+        }
+    }
+
+    // 4. Emit per-account folder trees:
+    //    - In Unified mode: only non-common top-level custom folders not already nested under Unified.
+    //    - In All Folders mode: all folders for each account.
+    QMap<qint64, QVector<RawFolderEntry>> byAccount;
+    for (const auto &e : allEntries) {
+        if (unifiedMode && claimedInUnified.contains(e.id)) {
+            continue;
+        }
+        byAccount[e.accountId].append(e);
+    }
+
+    for (auto it = byAccount.begin(); it != byAccount.end(); ++it) {
+        std::sort(it.value().begin(), it.value().end(), [](const RawFolderEntry &a, const RawFolderEntry &b) {
+            if (a.role == QStringLiteral("inbox") && b.role != QStringLiteral("inbox")) return true;
+            if (b.role == QStringLiteral("inbox") && a.role != QStringLiteral("inbox")) return false;
+            return a.effectivePath.compare(b.effectivePath, Qt::CaseInsensitive) < 0;
+        });
+        const QString accKey = QStringLiteral("acc:%1").arg(it.key());
+        const bool accExpanded = isKeyExpanded(accKey);
+        const QString headerTitle = accountEmails.value(it.key()).isEmpty()
+            ? QStringLiteral("Account %1").arg(it.key())
+            : accountEmails.value(it.key());
+        m_items.append(FolderItem{
+            0, it.key(), headerTitle, QString(), accKey, QString(), QString(), 0, 0, true, accExpanded, true, false
+        });
+        if (!accExpanded) {
+            continue;
+        }
+        QVector<FolderItem> accItems;
+        QVector<QString> accEffPaths;
+        QVector<QString> accDelims;
+        accItems.reserve(it.value().size());
+        accEffPaths.reserve(it.value().size());
+        accDelims.reserve(it.value().size());
+        for (const auto &e : it.value()) {
+            const int depth = qMax(0, static_cast<int>(e.effectivePath.split(e.delimiter, Qt::SkipEmptyParts).size()) - 1);
+            accItems.append(FolderItem{
+                e.id,
+                e.accountId,
+                e.name,
+                e.fullPath,
+                QStringLiteral("folder:%1:%2").arg(e.accountId).arg(e.fullPath),
+                e.role,
+                iconForRole(e.role),
+                e.unreadCount,
                 depth,
                 false,
                 true,
                 false,
                 false
             });
+            accEffPaths.append(e.effectivePath);
+            accDelims.append(e.delimiter);
         }
-        for (auto it = byAccount.begin(); it != byAccount.end(); ++it) {
-            std::sort(it.value().begin(), it.value().end(), [&effectiveGmailPath](const FolderItem &a, const FolderItem &b) {
-                if (a.role == QStringLiteral("inbox") && b.role != QStringLiteral("inbox")) return true;
-                if (b.role == QStringLiteral("inbox") && a.role != QStringLiteral("inbox")) return false;
-                return effectiveGmailPath(a.fullPath).compare(effectiveGmailPath(b.fullPath), Qt::CaseInsensitive) < 0;
-            });
-            const QString accKey = QStringLiteral("acc:%1").arg(it.key());
-            const bool accExpanded = !m_collapsedKeys.contains(accKey);
-            const QString headerTitle = accountEmails.value(it.key()).isEmpty()
-                ? QStringLiteral("Account %1").arg(it.key())
-                : accountEmails.value(it.key());
-            m_items.append(FolderItem{
-                0, it.key(), headerTitle, QString(), accKey, QString(), QString(), 0, 0, true, accExpanded, true, false
-            });
-            if (!accExpanded) {
-                continue;
-            }
-            QString collapsedPrefix;
-            for (int i = 0; i < it.value().size(); ++i) {
-                FolderItem item = it.value()[i];
-                if (!collapsedPrefix.isEmpty() && item.fullPath.startsWith(collapsedPrefix)) {
-                    continue;
-                }
-                collapsedPrefix.clear();
-                item.hasChildren = (i + 1 < it.value().size())
-                    && it.value()[i + 1].fullPath.startsWith(item.fullPath + QLatin1Char('/'));
-                item.expanded = !m_collapsedKeys.contains(item.collapseKey);
-                if (item.hasChildren && !item.expanded) {
-                    collapsedPrefix = item.fullPath + QLatin1Char('/');
-                }
-                m_items.append(item);
-            }
-        }
+        appendTreeItems(accItems, accEffPaths, accDelims);
     }
 
     endResetModel();

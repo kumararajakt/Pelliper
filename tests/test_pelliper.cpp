@@ -256,6 +256,38 @@ private Q_SLOTS:
                     {QStringLiteral("role"), QStringLiteral("inbox")},
                     {QStringLiteral("unread_count"), 5}, {QStringLiteral("total_count"), 20}
                 });
+                folders.append(QJsonObject{
+                    {QStringLiteral("id"), 3}, {QStringLiteral("account_id"), 10},
+                    {QStringLiteral("account_email"), QStringLiteral("a@example.com")},
+                    {QStringLiteral("name"), QStringLiteral("Work")},
+                    {QStringLiteral("full_path"), QStringLiteral("Work")},
+                    {QStringLiteral("role"), QStringLiteral("custom")},
+                    {QStringLiteral("unread_count"), 2}, {QStringLiteral("total_count"), 7}
+                });
+                folders.append(QJsonObject{
+                    {QStringLiteral("id"), 4}, {QStringLiteral("account_id"), 10},
+                    {QStringLiteral("account_email"), QStringLiteral("a@example.com")},
+                    {QStringLiteral("name"), QStringLiteral("Trash")},
+                    {QStringLiteral("full_path"), QStringLiteral("[Gmail]/Trash")},
+                    {QStringLiteral("role"), QStringLiteral("trash")},
+                    {QStringLiteral("unread_count"), 0}, {QStringLiteral("total_count"), 3}
+                });
+                folders.append(QJsonObject{
+                    {QStringLiteral("id"), 5}, {QStringLiteral("account_id"), 10},
+                    {QStringLiteral("account_email"), QStringLiteral("a@example.com")},
+                    {QStringLiteral("name"), QStringLiteral("Indeed")},
+                    {QStringLiteral("full_path"), QStringLiteral("[Gmail]/Trash/Indeed")},
+                    {QStringLiteral("role"), QStringLiteral("custom")},
+                    {QStringLiteral("unread_count"), 0}, {QStringLiteral("total_count"), 1}
+                });
+                folders.append(QJsonObject{
+                    {QStringLiteral("id"), 6}, {QStringLiteral("account_id"), 10},
+                    {QStringLiteral("account_email"), QStringLiteral("a@example.com")},
+                    {QStringLiteral("name"), QStringLiteral("Naukri")},
+                    {QStringLiteral("full_path"), QStringLiteral("Trash/Naukri")},
+                    {QStringLiteral("role"), QStringLiteral("custom")},
+                    {QStringLiteral("unread_count"), 0}, {QStringLiteral("total_count"), 1}
+                });
                 daemon.sendResponse(conn, id, QJsonObject{{QStringLiteral("folders"), folders}});
             }
         });
@@ -265,10 +297,46 @@ private Q_SLOTS:
         QVERIFY(daemon.connectClient(client));
         QVERIFY(QTest::qWaitFor([&]() { return model.rowCount() > 0; }, 2000));
 
-        // Unified mode sums unread across accounts for inbox
+        // Thunderbird-style Unified mode:
+        // 0: Unified header
+        // 1: Inbox (2 accounts -> hasChildren=true, collapsed by default)
+        // 2..6: Starred, Drafts, Sent, Archive, Spam
+        // 7: Trash (1 account with 2 subfolders -> expanded by default!)
+        // 8: Indeed (depth=1 under Trash)
+        // 9: Naukri (depth=1 under Trash)
+        // 10: a@example.com header (only non-common top-level custom folders)
+        // 11: Work (depth=0) — Indeed & Naukri are NOT orphaned here!
+        QCOMPARE(model.rowCount(), 12);
+        QCOMPARE(model.data(model.index(0), FolderModel::NameRole).toString(), QStringLiteral("Unified"));
         QCOMPARE(model.data(model.index(1), FolderModel::RoleTypeRole).toString(), QStringLiteral("inbox"));
         QCOMPARE(model.data(model.index(1), FolderModel::UnreadCountRole).toInt(), 8);
+        QCOMPARE(model.data(model.index(1), FolderModel::HasChildrenRole).toBool(), true);
+        QCOMPARE(model.data(model.index(1), FolderModel::ExpandedRole).toBool(), false);
         QCOMPARE(model.totalCountFor(0, QStringLiteral("inbox")), 30);
+
+        QCOMPARE(model.data(model.index(7), FolderModel::RoleTypeRole).toString(), QStringLiteral("trash"));
+        QCOMPARE(model.data(model.index(7), FolderModel::HasChildrenRole).toBool(), true);
+        QCOMPARE(model.data(model.index(7), FolderModel::ExpandedRole).toBool(), true);
+        QCOMPARE(model.data(model.index(8), FolderModel::NameRole).toString(), QStringLiteral("Indeed"));
+        QCOMPARE(model.data(model.index(8), FolderModel::DepthRole).toInt(), 1);
+        QCOMPARE(model.data(model.index(9), FolderModel::NameRole).toString(), QStringLiteral("Naukri"));
+        QCOMPARE(model.data(model.index(9), FolderModel::DepthRole).toInt(), 1);
+
+        QCOMPARE(model.data(model.index(10), FolderModel::NameRole).toString(), QStringLiteral("a@example.com"));
+        QCOMPARE(model.data(model.index(11), FolderModel::NameRole).toString(), QStringLiteral("Work"));
+        QCOMPARE(model.data(model.index(11), FolderModel::DepthRole).toInt(), 0);
+
+        // Expanding multi-account Inbox shows a@example.com and b@example.com Inboxes underneath
+        const QString inboxKey = model.data(model.index(1), FolderModel::CollapseKeyRole).toString();
+        model.toggleCollapsed(inboxKey);
+        QCOMPARE(model.rowCount(), 14);
+        QCOMPARE(model.data(model.index(2), FolderModel::NameRole).toString(), QStringLiteral("a@example.com"));
+        QCOMPARE(model.data(model.index(2), FolderModel::IdRole).toLongLong(), 1LL);
+        QCOMPARE(model.data(model.index(3), FolderModel::NameRole).toString(), QStringLiteral("b@example.com"));
+        QCOMPARE(model.data(model.index(3), FolderModel::IdRole).toLongLong(), 2LL);
+        // Collapse it back
+        model.toggleCollapsed(inboxKey);
+        QCOMPARE(model.rowCount(), 12);
 
         // Incremental folder.updated updates unified sum
         daemon.sendNotification(QStringLiteral("folder.updated"), QJsonObject{
@@ -280,9 +348,9 @@ private Q_SLOTS:
             return model.data(model.index(1), FolderModel::UnreadCountRole).toInt() == 6;
         }, 2000));
 
-        // Switch to per-account mode ("all")
+        // Switch to per-account mode ("all") -> shows all folders (common + custom) per account
         model.setFolderMode(QStringLiteral("all"));
-        QCOMPARE(model.rowCount(), 4); // 2 account headers + 2 inboxes
+        QCOMPARE(model.rowCount(), 8); // 2 account headers + 6 folders total
     }
 
     void testThreadListModelSortAndClockFormat()
