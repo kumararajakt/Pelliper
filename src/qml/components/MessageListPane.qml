@@ -35,7 +35,10 @@ ColumnLayout {
     }
 
     function openInNewWindow(accId, msgId) {
-        const comp = Qt.createComponent("../windows/MessageWindow.qml")
+        let comp = Qt.createComponent("com.pelliper.app", "MessageWindow")
+        if (comp.status !== Component.Ready) {
+            comp = Qt.createComponent("../windows/MessageWindow.qml")
+        }
         if (comp.status === Component.Ready) {
             comp.createObject(listPane, { "accountId": accId, "messageId": msgId })
         }

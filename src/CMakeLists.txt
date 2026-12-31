@@ -36,20 +36,24 @@ if(PELLIPER_USE_KDE)
             kirigami-qml/Theme.qml
             kirigami-qml/Main.qml
             kirigami-qml/components/AppMenuBar.qml
-            kirigami-qml/components/AppShortcuts.qml
-            kirigami-qml/components/FolderDrawer.qml
-            kirigami-qml/components/FolderSidebar.qml
-            kirigami-qml/components/HtmlFallbackView.qml
-            kirigami-qml/components/HtmlWebView.qml
-            kirigami-qml/components/InlineBanner.qml
-            kirigami-qml/components/MessageListPane.qml
-            kirigami-qml/components/MessageViewPane.qml
-            kirigami-qml/components/PlaceholderView.qml
-            kirigami-qml/components/ToastBanner.qml
+            qml/components/AppShortcuts.qml
+            qml/components/AttachmentPreviewPopup.qml
+            qml/components/ConfirmDeletePopup.qml
+            qml/components/FolderDrawer.qml
+            qml/components/FolderSidebar.qml
+            qml/components/HtmlFallbackView.qml
+            qml/components/HtmlWebView.qml
+            qml/components/InlineBanner.qml
+            qml/components/MessageListPane.qml
+            qml/components/MessageViewPane.qml
+            qml/components/MoveFolderPopup.qml
+            qml/components/PlaceholderView.qml
+            qml/components/RawSourceDialog.qml
+            qml/components/ToastBanner.qml
             kirigami-qml/dialogs/AboutDialog.qml
-            kirigami-qml/dialogs/AccountSetupDialog.qml
-            kirigami-qml/dialogs/ComposerDialog.qml
-            kirigami-qml/dialogs/SettingsDialog.qml
+            qml/dialogs/AccountSetupDialog.qml
+            qml/dialogs/ComposerDialog.qml
+            qml/dialogs/SettingsDialog.qml
             kirigami-qml/pages/LoadingPage.qml
             kirigami-qml/pages/MailPage.qml
             kirigami-qml/pages/WelcomePage.qml

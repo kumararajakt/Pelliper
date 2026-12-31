@@ -175,7 +175,7 @@ Item {
         id: saveEmlDialog
         fileMode: FileDialog.SaveFile
         nameFilters: [qsTr("Email Message (*.eml)")]
-        onAccepted: messageController.saveEml(selectedFile, rawSourceArea.text)
+        onAccepted: messageController.saveEml(selectedFile, rawSourceDialog.rawText)
     }
 
     FileDialog {
@@ -188,44 +188,16 @@ Item {
     Connections {
         target: messageController
         function onRawSourceReady(rawText) {
-            rawSourceArea.text = rawText
+            rawSourceDialog.rawText = rawText
             rawSourceDialog.open()
         }
     }
 
-    Controls.Dialog {
+    RawSourceDialog {
         id: rawSourceDialog
-        title: qsTr("Message Source (.eml)")
-        modal: true
-        anchors.centerIn: Controls.Overlay.overlay
-        width: 680
-        height: 520
-        padding: Theme.largeSpacing
-
-        footer: Controls.DialogButtonBox {
-            Controls.Button {
-                text: qsTr("Save .eml…")
-                icon.name: "document-save-as"
-                onClicked: {
-                    saveEmlDialog.currentFile = "message.eml"
-                    saveEmlDialog.open()
-                }
-            }
-            Controls.Button {
-                text: qsTr("Close")
-                Controls.DialogButtonBox.buttonRole: Controls.DialogButtonBox.RejectRole
-                onClicked: rawSourceDialog.close()
-            }
-        }
-
-        Controls.ScrollView {
-            anchors.fill: parent
-            Controls.TextArea {
-                id: rawSourceArea
-                readOnly: true
-                font.family: "monospace"
-                wrapMode: TextEdit.NoWrap
-            }
+        onSaveEmlRequested: {
+            saveEmlDialog.currentFile = "message.eml"
+            saveEmlDialog.open()
         }
     }
 
@@ -450,7 +422,7 @@ Item {
                                 visible: messageController.textHtml.length > 0
                                 text: qsTr("Show HTML Source…")
                                 onTriggered: {
-                                    rawSourceArea.text = messageController.textHtml
+                                    rawSourceDialog.rawText = messageController.textHtml
                                     rawSourceDialog.open()
                                 }
                             }
@@ -1482,143 +1454,21 @@ Item {
         iconName: "mail-read"
     }
 
-    Controls.Popup {
+    AttachmentPreviewPopup {
         id: attachmentPreviewPopup
-        modal: true
-        anchors.centerIn: parent
-        width: Math.min(viewPane.width - 40, 760)
-        height: Math.min(viewPane.height - 40, 620)
-        padding: Theme.largeSpacing
-
-        ColumnLayout {
-            anchors.fill: parent
-            spacing: Theme.smallSpacing
-
-            RowLayout {
-                Layout.fillWidth: true
-                Controls.Label {
-                    Layout.fillWidth: true
-                    text: viewPane.previewAttachmentTitle
-                    font.bold: true
-                    elide: Text.ElideRight
-                }
-                Controls.Button {
-                    text: qsTr("Open Externally")
-                    onClicked: {
-                        if (viewPane.previewAttachmentPath.length > 0) {
-                            Qt.openUrlExternally("file://" + viewPane.previewAttachmentPath)
-                        }
-                    }
-                }
-                Controls.Button {
-                    text: qsTr("Close")
-                    onClicked: attachmentPreviewPopup.close()
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                color: Theme.alternateBackgroundColor
-                border.width: 1
-                border.color: Theme.separatorColor
-                clip: true
-
-                Image {
-                    anchors.fill: parent
-                    anchors.margins: 8
-                    visible: viewPane.previewAttachmentMime.startsWith("image/")
-                    fillMode: Image.PreserveAspectFit
-                    source: visible && viewPane.previewAttachmentPath.length > 0
-                        ? ("file://" + viewPane.previewAttachmentPath)
-                        : ""
-                }
-
-                Controls.Label {
-                    anchors.centerIn: parent
-                    visible: !viewPane.previewAttachmentMime.startsWith("image/")
-                    text: qsTr("Preview ready: %1\nClick 'Open Externally' to view in your PDF/document viewer.")
-                        .arg(viewPane.previewAttachmentTitle)
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
-                }
-            }
-        }
+        attachmentTitle: viewPane.previewAttachmentTitle
+        attachmentMime: viewPane.previewAttachmentMime
+        attachmentPath: viewPane.previewAttachmentPath
     }
 
-    Controls.Popup {
+    MoveFolderPopup {
         id: moveFolderPopup
-        modal: true
-        anchors.centerIn: parent
-        width: Math.min(viewPane.width - 40, 340)
-        height: Math.min(viewPane.height - 40, 360)
-        padding: Theme.largeSpacing
-
-        ColumnLayout {
-            anchors.fill: parent
-            spacing: Theme.smallSpacing
-            Controls.Label {
-                text: qsTr("Move Message to Folder")
-                font.bold: true
-            }
-            ListView {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: folderListModel
-                delegate: Controls.ItemDelegate {
-                    width: ListView.view.width
-                    visible: model.accountId === messageController.accountId
-                    height: visible ? implicitHeight : 0
-                    text: model.name
-                    onClicked: {
-                        messageController.moveMessage(messageController.messageId, model.id)
-                        moveFolderPopup.close()
-                    }
-                }
-            }
-            Controls.Button {
-                Layout.alignment: Qt.AlignRight
-                text: qsTr("Cancel")
-                onClicked: moveFolderPopup.close()
-            }
-        }
+        accountId: messageController.accountId
+        onFolderChosen: (folderId) => messageController.moveMessage(messageController.messageId, folderId)
     }
 
-    Controls.Popup {
+    ConfirmDeletePopup {
         id: deletePermConfirmPopup
-        modal: true
-        anchors.centerIn: parent
-        width: Math.min(viewPane.width - 40, 360)
-        padding: Theme.largeSpacing
-
-        ColumnLayout {
-            anchors.fill: parent
-            spacing: Theme.largeSpacing
-            Controls.Label {
-                text: qsTr("Delete Message Permanently?")
-                font.bold: true
-            }
-            Controls.Label {
-                Layout.fillWidth: true
-                text: qsTr("This will permanently remove the message from the server and cannot be undone.")
-                wrapMode: Text.WordWrap
-            }
-            RowLayout {
-                Layout.alignment: Qt.AlignRight
-                Controls.Button {
-                    text: qsTr("Cancel")
-                    onClicked: deletePermConfirmPopup.close()
-                }
-                Controls.Button {
-                    text: qsTr("Delete Permanently")
-                    highlighted: true
-                    onClicked: {
-                        messageController.deleteMessagePermanently(messageController.messageId)
-                        deletePermConfirmPopup.close()
-                    }
-                }
-            }
-        }
+        onConfirmed: messageController.deleteMessagePermanently(messageController.messageId)
     }
 }
