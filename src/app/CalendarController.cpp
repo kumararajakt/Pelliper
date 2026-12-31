@@ -14,6 +14,12 @@ CalendarController::CalendarController(DaemonClient *client, QObject *parent)
     connect(m_client, &DaemonClient::connectedChanged, this, [this]() {
         if (m_client->isConnected()) {
             refreshCalendars();
+        } else {
+            m_syncReqIds.clear();
+            if (m_syncing) {
+                m_syncing = false;
+                Q_EMIT syncingChanged();
+            }
         }
     });
 }
@@ -52,11 +58,16 @@ void CalendarController::deleteCalendar(qint64 calendarId)
 
 void CalendarController::syncCalendar(qint64 calendarId)
 {
-    m_syncing = true;
-    Q_EMIT syncingChanged();
     QJsonObject params;
     params.insert(QStringLiteral("id"), calendarId);
-    m_syncReqId = m_client->sendRequest(QStringLiteral("calendar.sync"), params);
+    const int reqId = m_client->sendRequest(QStringLiteral("calendar.sync"), params);
+    if (reqId > 0) {
+        m_syncReqIds.insert(reqId);
+        if (!m_syncing) {
+            m_syncing = true;
+            Q_EMIT syncingChanged();
+        }
+    }
 }
 
 void CalendarController::syncAllCalendars()
@@ -164,10 +175,11 @@ void CalendarController::onResponse(int id, const QJsonObject &result, const QJs
         return;
     }
 
-    if (id == m_syncReqId) {
-        m_syncReqId = -1;
-        m_syncing = false;
-        Q_EMIT syncingChanged();
+    if (m_syncReqIds.remove(id)) {
+        if (m_syncReqIds.isEmpty() && m_syncing) {
+            m_syncing = false;
+            Q_EMIT syncingChanged();
+        }
         if (!error.isEmpty()) {
             Q_EMIT calendarError(error.value(QStringLiteral("message")).toString());
         } else if (m_lastEndTs > m_lastStartTs) {
@@ -193,8 +205,10 @@ void CalendarController::onResponse(int id, const QJsonObject &result, const QJs
 
     if (id == m_connectGoogleReqId) {
         m_connectGoogleReqId = -1;
-        m_syncing = false;
-        Q_EMIT syncingChanged();
+        if (m_syncReqIds.isEmpty() && m_syncing) {
+            m_syncing = false;
+            Q_EMIT syncingChanged();
+        }
         if (!error.isEmpty()) {
             Q_EMIT calendarError(error.value(QStringLiteral("message")).toString());
         } else {

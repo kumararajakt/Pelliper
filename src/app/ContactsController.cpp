@@ -15,6 +15,12 @@ ContactsController::ContactsController(DaemonClient *client, QObject *parent)
         if (m_client->isConnected()) {
             refreshBooks();
             loadContacts(m_lastBookId, m_lastQuery);
+        } else {
+            m_syncReqIds.clear();
+            if (m_syncing) {
+                m_syncing = false;
+                Q_EMIT syncingChanged();
+            }
         }
     });
 }
@@ -52,11 +58,16 @@ void ContactsController::deleteBook(qint64 bookId)
 
 void ContactsController::syncBook(qint64 bookId)
 {
-    m_syncing = true;
-    Q_EMIT syncingChanged();
     QJsonObject params;
     params.insert(QStringLiteral("id"), bookId);
-    m_syncReqId = m_client->sendRequest(QStringLiteral("contacts.sync_book"), params);
+    const int reqId = m_client->sendRequest(QStringLiteral("contacts.sync_book"), params);
+    if (reqId > 0) {
+        m_syncReqIds.insert(reqId);
+        if (!m_syncing) {
+            m_syncing = true;
+            Q_EMIT syncingChanged();
+        }
+    }
 }
 
 void ContactsController::syncAllBooks()
@@ -162,10 +173,11 @@ void ContactsController::onResponse(int id, const QJsonObject &result, const QJs
         return;
     }
 
-    if (id == m_syncReqId) {
-        m_syncReqId = -1;
-        m_syncing = false;
-        Q_EMIT syncingChanged();
+    if (m_syncReqIds.remove(id)) {
+        if (m_syncReqIds.isEmpty() && m_syncing) {
+            m_syncing = false;
+            Q_EMIT syncingChanged();
+        }
         if (!error.isEmpty()) {
             Q_EMIT contactsError(error.value(QStringLiteral("message")).toString());
         } else {
@@ -206,8 +218,10 @@ void ContactsController::onResponse(int id, const QJsonObject &result, const QJs
 
     if (id == m_connectGoogleReqId) {
         m_connectGoogleReqId = -1;
-        m_syncing = false;
-        Q_EMIT syncingChanged();
+        if (m_syncReqIds.isEmpty() && m_syncing) {
+            m_syncing = false;
+            Q_EMIT syncingChanged();
+        }
         if (!error.isEmpty()) {
             Q_EMIT contactsError(error.value(QStringLiteral("message")).toString());
         } else {

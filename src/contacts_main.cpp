@@ -21,7 +21,7 @@ int main(int argc, char *argv[])
     QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QApplication::setDesktopFileName(QStringLiteral("com.pelliper.Contacts"));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("com.pelliper.Contacts"),
-                                                 QIcon(QStringLiteral(":/qt/qml/com/pelliper/contacts/com.pelliper.Contacts.svg"))));
+                                                 QIcon(QStringLiteral(":/icons/pelliper-contacts.svg"))));
 
     const QString instanceKey = QStringLiteral("com.pelliper.Contacts.instance");
     QLocalSocket probe;
@@ -38,7 +38,9 @@ int main(int argc, char *argv[])
     instanceServer.listen(instanceKey);
 
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
-        QQuickStyle::setStyle(QStringLiteral("Basic"));
+#ifdef PELLIPER_USE_KDE
+        QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
+#endif
     }
 
     DaemonClient daemonClient;

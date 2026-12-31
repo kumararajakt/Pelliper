@@ -58,10 +58,6 @@ int main(int argc, char *argv[])
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("mail-client"),
                                        QIcon(QStringLiteral(":/icons/pelliper.svg"))));
 
-#ifdef PELLIPER_USE_KDE
-    KDBusService dbusService(KDBusService::Unique);
-#else
-    const QString singleInstanceKey = QStringLiteral("com.pelliper.Pelliper.instance");
     QString startupMailto;
     for (int i = 1; i < argc; ++i) {
         const QString arg = QString::fromLocal8Bit(argv[i]);
@@ -70,6 +66,11 @@ int main(int argc, char *argv[])
             break;
         }
     }
+
+#ifdef PELLIPER_USE_KDE
+    KDBusService dbusService(KDBusService::Unique);
+#else
+    const QString singleInstanceKey = QStringLiteral("com.pelliper.Pelliper.instance");
     {
         QLocalSocket probe;
         probe.connectToServer(singleInstanceKey);
@@ -110,7 +111,7 @@ int main(int argc, char *argv[])
     daemonClient.connectToDaemon();
 
     QQmlApplicationEngine engine;
-    engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+    engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider(&appSettings));
 #ifdef PELLIPER_USE_KDE
     engine.rootContext()->setContextObject(new KLocalizedQmlContext(&engine));
 #endif
@@ -166,13 +167,11 @@ int main(int argc, char *argv[])
             }
         }
     }
-#ifndef PELLIPER_USE_KDE
     if (!startupMailto.isEmpty()) {
         QMetaObject::invokeMethod(&app, [handleMailtoUrl, startupMailto]() {
             handleMailtoUrl(startupMailto);
         }, Qt::QueuedConnection);
     }
-#endif
 
     auto showMainWindow = [&engine]() {
         const auto objs = engine.rootObjects();
@@ -187,8 +186,14 @@ int main(int argc, char *argv[])
 
     QObject::connect(&notificationService, &NotificationService::openWindowRequested, &app, showMainWindow);
 #ifdef PELLIPER_USE_KDE
-    QObject::connect(&dbusService, &KDBusService::activateRequested, &app, [showMainWindow](const QStringList &, const QString &) {
+    QObject::connect(&dbusService, &KDBusService::activateRequested, &app, [showMainWindow, handleMailtoUrl](const QStringList &arguments, const QString &) {
         showMainWindow();
+        for (int i = 1; i < arguments.size(); ++i) {
+            if (arguments.at(i).startsWith(QStringLiteral("mailto:"), Qt::CaseInsensitive)) {
+                handleMailtoUrl(arguments.at(i));
+                break;
+            }
+        }
     });
 #else
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&instanceServer, showMainWindow, handleMailtoUrl]() {

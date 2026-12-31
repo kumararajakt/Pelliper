@@ -2,6 +2,7 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QVariantList>
 
@@ -63,7 +64,7 @@ private:
 
     int m_listBooksReqId = -1;
     int m_listContactsReqId = -1;
-    int m_syncReqId = -1;
+    QSet<int> m_syncReqIds;
     int m_upsertReqId = -1;
     int m_importReqId = -1;
     int m_oauthReqId = -1;

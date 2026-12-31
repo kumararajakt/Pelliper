@@ -1,7 +1,7 @@
 #include "AvatarImageProvider.h"
+#include "AppSettings.h"
 
 #include <QCryptographicHash>
-#include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPainter>
@@ -17,6 +17,13 @@ public:
         , m_targetSize(requestedSize.isValid() && requestedSize.width() > 0 ? requestedSize : QSize(72, 72))
     {
         if (m_email.isEmpty()) {
+            QMetaObject::invokeMethod(this, &AvatarImageResponse::finishEmpty, Qt::QueuedConnection);
+            return;
+        }
+
+        if (m_provider->m_settings
+            && m_provider->m_settings->blockRemoteImages()
+            && !m_provider->m_settings->isSenderTrustedForImages(m_email)) {
             QMetaObject::invokeMethod(this, &AvatarImageResponse::finishEmpty, Qt::QueuedConnection);
             return;
         }
@@ -38,11 +45,20 @@ public:
         const QUrl url(QStringLiteral("https://www.gravatar.com/avatar/%1?d=404&s=%2")
                            .arg(QString::fromLatin1(hash))
                            .arg(m_targetSize.width()));
-        m_nam = new QNetworkAccessManager(this);
         QNetworkRequest req(url);
         req.setTransferTimeout(5000);
-        m_reply = m_nam->get(req);
+        m_reply = m_provider->m_nam.get(req);
         connect(m_reply, &QNetworkReply::finished, this, &AvatarImageResponse::onReplyFinished);
+    }
+
+    ~AvatarImageResponse() override
+    {
+        if (m_reply) {
+            m_reply->disconnect(this);
+            m_reply->abort();
+            m_reply->deleteLater();
+            m_reply = nullptr;
+        }
     }
 
     QQuickTextureFactory *textureFactory() const override
@@ -121,13 +137,15 @@ private:
     AvatarImageProvider *m_provider = nullptr;
     QString m_email;
     QSize m_targetSize;
-    QNetworkAccessManager *m_nam = nullptr;
     QNetworkReply *m_reply = nullptr;
     QImage m_image;
     QString m_error;
 };
 
-AvatarImageProvider::AvatarImageProvider() = default;
+AvatarImageProvider::AvatarImageProvider(AppSettings *settings)
+    : m_settings(settings)
+{
+}
 
 QQuickImageResponse *AvatarImageProvider::requestImageResponse(const QString &id, const QSize &requestedSize)
 {

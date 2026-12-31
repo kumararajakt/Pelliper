@@ -138,8 +138,15 @@ Kirigami.ApplicationWindow {
             if (pendingPayload) {
                 const p = pendingPayload
                 pendingPayload = null
-                messageController.sendMessage(p.accountId, p.to, p.cc, p.bcc, p.subject, p.body, p.attachments, p.identityId, p.sendAfter, p.requestReadReceipt, p.pgpSign, p.pgpEncrypt)
+                messageController.sendMessage(p.accountId, p.to, p.cc, p.bcc, p.subject, p.body, p.attachments, p.identityId || 0, p.sendAfter || 0, !!p.requestReadReceipt, !!p.pgpSign, !!p.pgpEncrypt)
             }
+        }
+    }
+
+    Connections {
+        target: calendarController
+        function onEventReminder(eventId, title, startTs) {
+            root.showPassiveNotification(i18n("Upcoming event: %1", title), "long")
         }
     }
 
@@ -148,10 +155,36 @@ Kirigami.ApplicationWindow {
         function onOutboxStatus(status, error) {
             if (status === "queued") {
                 root.showPassiveNotification(i18n("Sending message…"), "short")
+            } else if (status === "scheduled") {
+                root.showPassiveNotification(i18n("Message scheduled to send later"), "short")
             } else if (status === "sent") {
                 root.showPassiveNotification(i18n("Message sent"), "short")
             } else if (status === "failed" || status === "retrying") {
                 root.showPassiveNotification(i18n("Send issue: %1", error), "long")
+            }
+        }
+        function onUnsubscribeCompleted(unsubscribed, method, targetOrUrl, error) {
+            if (error && error.length > 0) {
+                root.showPassiveNotification(i18n("Unsubscribe failed: %1", error), "long")
+            } else if (unsubscribed) {
+                root.showPassiveNotification(i18n("Unsubscribed via %1", method), "short")
+            } else {
+                root.showPassiveNotification(i18n("Opened unsubscribe page in browser"), "short")
+            }
+        }
+        function onReminderTriggered(messageId, subject, kind) {
+            const msg = kind === "snooze"
+                ? i18n("Snoozed message returned: %1", subject)
+                : i18n("Reply reminder: %1", subject)
+            root.showPassiveNotification(msg, "long")
+        }
+        function onPgpDecrypted(verified, plaintext, details, error) {
+            if (error && error.length > 0) {
+                root.showPassiveNotification(i18n("PGP error: %1", error), "long")
+            } else if (verified) {
+                root.showPassiveNotification(i18n("PGP signature verified"), "short")
+            } else {
+                root.showPassiveNotification(i18n("PGP message decrypted"), "short")
             }
         }
         function onAttachmentSaved(path) {
