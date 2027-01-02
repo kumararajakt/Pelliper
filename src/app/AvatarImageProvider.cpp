@@ -161,3 +161,9 @@ QQuickImageResponse *AvatarImageProvider::requestImageResponse(const QString &id
 {
     return new AvatarImageResponse(this, id, requestedSize);
 }
+
+void AvatarImageProvider::clearMemoryCache()
+{
+    QMutexLocker lock(&m_mutex);
+    m_cache.clear();
+}

@@ -2,13 +2,20 @@
 #include <QIcon>
 #include <QMenu>
 #include <QPainter>
+#include <QPixmapCache>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QSystemTrayIcon>
+#include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QWindow>
+
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 #ifdef PELLIPER_USE_KDE
 #include <KDBusService>
@@ -135,7 +142,8 @@ int main(int argc, char *argv[])
     daemonClient.connectToDaemon();
 
     QQmlApplicationEngine engine;
-    engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider(&appSettings));
+    auto *avatarProvider = new AvatarImageProvider(&appSettings);
+    engine.addImageProvider(QStringLiteral("avatar"), avatarProvider);
 #ifdef PELLIPER_USE_KDE
     engine.rootContext()->setContextObject(new KLocalizedQmlContext(&engine));
 #endif
@@ -148,7 +156,9 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("threadListModel"), &threadListModel);
 
 #ifdef HAVE_WEBENGINE
-    QWebEngineProfile::defaultProfile()->installUrlSchemeHandler(
+    QWebEngineProfile *defaultWebProfile = QWebEngineProfile::defaultProfile();
+    defaultWebProfile->setHttpCacheMaximumSize(8 * 1024 * 1024);
+    defaultWebProfile->installUrlSchemeHandler(
         QByteArrayLiteral("pelliper-cid"),
         new CidSchemeHandler(&app));
     engine.rootContext()->setContextProperty(QStringLiteral("hasWebEngine"), true);
@@ -188,6 +198,79 @@ int main(int argc, char *argv[])
         if (!objs.isEmpty()) {
             if (auto *win = qobject_cast<QWindow *>(objs.first())) {
                 win->hide();
+            }
+        }
+    }
+
+    auto hasVisibleActiveWindow = []() {
+        for (QWindow *w : QGuiApplication::topLevelWindows()) {
+            if (w && w->isVisible() && w->visibility() != QWindow::Minimized) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    auto *memoryTrimTimer = new QTimer(&app);
+    memoryTrimTimer->setSingleShot(true);
+    memoryTrimTimer->setInterval(500);
+
+    auto *heapTrimTimer = new QTimer(&app);
+    heapTrimTimer->setSingleShot(true);
+    heapTrimTimer->setInterval(1500);
+
+    QObject::connect(heapTrimTimer, &QTimer::timeout, &app, [hasVisibleActiveWindow]() {
+        if (hasVisibleActiveWindow()) {
+            return;
+        }
+#ifdef __GLIBC__
+        malloc_trim(0);
+#endif
+    });
+
+    QObject::connect(memoryTrimTimer, &QTimer::timeout, &app, [&engine, avatarProvider, hasVisibleActiveWindow, heapTrimTimer]() {
+        if (hasVisibleActiveWindow()) {
+            return;
+        }
+        for (QWindow *w : QGuiApplication::topLevelWindows()) {
+            if (auto *qw = qobject_cast<QQuickWindow *>(w)) {
+                if (!qw->isVisible() || qw->visibility() == QWindow::Minimized) {
+                    qw->releaseResources();
+                }
+            }
+        }
+        avatarProvider->clearMemoryCache();
+        QPixmapCache::clear();
+#ifdef HAVE_WEBENGINE
+        QWebEngineProfile::defaultProfile()->clearHttpCache();
+        QWebEngineProfile::defaultProfile()->clearAllVisitedLinks();
+#endif
+        engine.collectGarbage();
+        engine.trimComponentCache();
+#ifdef __GLIBC__
+        malloc_trim(0);
+#endif
+        heapTrimTimer->start();
+    });
+
+    if (!engine.rootObjects().isEmpty()) {
+        if (auto *mainWin = qobject_cast<QWindow *>(engine.rootObjects().first())) {
+            auto scheduleOrCancelTrim = [mainWin, memoryTrimTimer, heapTrimTimer]() {
+                if (!mainWin->isVisible() || mainWin->visibility() == QWindow::Minimized) {
+                    memoryTrimTimer->start();
+                } else {
+                    memoryTrimTimer->stop();
+                    heapTrimTimer->stop();
+                }
+            };
+            QObject::connect(mainWin, &QWindow::visibleChanged, &app, [scheduleOrCancelTrim](bool) {
+                scheduleOrCancelTrim();
+            });
+            QObject::connect(mainWin, &QWindow::visibilityChanged, &app, [scheduleOrCancelTrim](QWindow::Visibility) {
+                scheduleOrCancelTrim();
+            });
+            if (!mainWin->isVisible() || mainWin->visibility() == QWindow::Minimized) {
+                memoryTrimTimer->start();
             }
         }
     }

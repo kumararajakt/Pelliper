@@ -15,6 +15,7 @@ class AvatarImageProvider : public QQuickAsyncImageProvider
 public:
     explicit AvatarImageProvider(AppSettings *settings = nullptr);
     QQuickImageResponse *requestImageResponse(const QString &id, const QSize &requestedSize) override;
+    void clearMemoryCache();
 
 private:
     friend class AvatarImageResponse;

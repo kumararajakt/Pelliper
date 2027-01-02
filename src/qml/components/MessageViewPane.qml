@@ -1450,6 +1450,8 @@ Item {
             Layout.fillHeight: true
             visible: messageController.threadMessages.length <= 1
                 && (messageController.bodySynced || messageController.textPlain.length > 0 || messageController.textHtml.length > 0)
+            active: visible
+                && Boolean(Window.window && Window.window.visible && Window.window.visibility !== Window.Minimized)
             property bool useWebEngine: typeof hasWebEngine !== "undefined" && hasWebEngine
                 && !viewPane.preferPlainText
                 && messageController.textHtml.length > 0
