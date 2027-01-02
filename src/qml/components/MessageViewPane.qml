@@ -7,6 +7,12 @@ import com.pelliper.app
 Item {
     id: viewPane
 
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.backgroundColor
+        z: -1
+    }
+
     property bool showBackButton: false
     property bool preferPlainText: false
     property double pendingSaveAttId: 0

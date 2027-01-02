@@ -25,6 +25,7 @@
 #include "app/CalendarController.h"
 #include "app/MessageController.h"
 #include "app/NotificationService.h"
+#include "app/ThemePalette.h"
 #include "ipc/DaemonClient.h"
 #include "models/FolderModel.h"
 #include "models/ThreadListModel.h"
@@ -97,6 +98,8 @@ int main(int argc, char *argv[])
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
 #endif
     }
+
+    PelliperTheme::installDarkFallbackPalette(app);
 
     AppSettings appSettings;
     const QFont baseAppFont = app.font();

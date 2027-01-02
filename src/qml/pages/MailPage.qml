@@ -23,6 +23,9 @@ Controls.Page {
 
     title: qsTr("Inbox")
     padding: 0
+    background: Rectangle {
+        color: Theme.backgroundColor
+    }
 
     function focusSearch() {
         messageListPane.focusSearch()

@@ -18,6 +18,7 @@
 
 #include "app/AppSettings.h"
 #include "app/CalendarController.h"
+#include "app/ThemePalette.h"
 #include "ipc/DaemonClient.h"
 
 #ifndef PELLIPER_VERSION
@@ -184,6 +185,8 @@ int main(int argc, char *argv[])
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
 #endif
     }
+
+    PelliperTheme::installDarkFallbackPalette(app);
 
     AppSettings appSettings;
     DaemonClient daemonClient;

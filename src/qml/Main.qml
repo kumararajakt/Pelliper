@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import com.pelliper.app
 import "components"
 import "pages"
 import "dialogs"
@@ -8,6 +9,7 @@ import "dialogs"
 Controls.ApplicationWindow {
     id: root
     title: qsTr("Pelliper")
+    color: Theme.backgroundColor
     width: appSettings.windowWidth
     height: appSettings.windowHeight
     visibility: appSettings.windowMaximized ? Window.Maximized : Window.Windowed

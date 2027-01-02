@@ -1,5 +1,6 @@
 #include "app/AppSettings.h"
 #include "app/ContactsController.h"
+#include "app/ThemePalette.h"
 #include "ipc/DaemonClient.h"
 
 #include <QApplication>
@@ -46,6 +47,8 @@ int main(int argc, char *argv[])
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
 #endif
     }
+
+    PelliperTheme::installDarkFallbackPalette(app);
 
     DaemonClient daemonClient;
     ContactsController contactsController(&daemonClient);

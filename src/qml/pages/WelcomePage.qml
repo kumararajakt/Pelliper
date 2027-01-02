@@ -6,6 +6,10 @@ import "../components"
 Controls.Page {
     id: welcomePage
 
+    background: Rectangle {
+        color: Theme.backgroundColor
+    }
+
     signal addAccountRequested()
 
     PlaceholderView {
