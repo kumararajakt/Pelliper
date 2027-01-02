@@ -190,9 +190,27 @@ void ThreadListModel::removeMessageOptimistic(qint64 messageId)
             beginRemoveRows(QModelIndex(), i, i);
             m_items.removeAt(i);
             endRemoveRows();
+            Q_EMIT messageRemovedAt(messageId, i);
             break;
         }
     }
+}
+
+QVariantMap ThreadListModel::messageAt(int row) const
+{
+    if (row < 0 || row >= m_items.size()) {
+        return {};
+    }
+    const ThreadItem &it = m_items.at(row);
+    return {
+        { QStringLiteral("messageId"), it.messageId },
+        { QStringLiteral("accountId"), it.accountId },
+        { QStringLiteral("senderName"), it.senderName },
+        { QStringLiteral("subject"), it.subject },
+        { QStringLiteral("snippet"), it.snippet },
+        { QStringLiteral("unread"), it.unread },
+        { QStringLiteral("starred"), it.starred }
+    };
 }
 
 void ThreadListModel::updateFlagsOptimistic(qint64 messageId, bool unread, bool starred)

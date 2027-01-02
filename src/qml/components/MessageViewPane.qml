@@ -1466,6 +1466,10 @@ Item {
 
     ConfirmDeletePopup {
         id: deletePermConfirmPopup
-        onConfirmed: messageController.deleteMessagePermanently(messageController.messageId)
+        onConfirmed: {
+            const id = messageController.messageId
+            messageController.deleteMessagePermanently(id)
+            threadListModel.removeMessageOptimistic(id)
+        }
     }
 }

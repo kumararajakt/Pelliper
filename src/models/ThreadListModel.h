@@ -71,12 +71,14 @@ public:
     Q_INVOKABLE void requestBody(qint64 accountId, qint64 messageId);
     Q_INVOKABLE void prefetchRange(int firstRow, int lastRow);
     Q_INVOKABLE void removeMessageOptimistic(qint64 messageId);
+    Q_INVOKABLE QVariantMap messageAt(int row) const;
     Q_INVOKABLE void updateFlagsOptimistic(qint64 messageId, bool unread, bool starred);
 
 Q_SIGNALS:
     void searchingServerChanged();
     void syncingChanged();
     void hasMoreChanged();
+    void messageRemovedAt(qint64 removedMessageId, int row);
 
 private Q_SLOTS:
     void onResponse(int id, const QJsonObject &result, const QJsonObject &error);

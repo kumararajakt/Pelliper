@@ -228,6 +228,10 @@ void MessageController::deleteMessagePermanently(qint64 messageId)
     QJsonObject params;
     params.insert(QStringLiteral("message_id"), messageId);
     m_client->sendRequest(QStringLiteral("message.delete_permanently"), params);
+    if (m_messageId == messageId) {
+        m_messageId = 0;
+        Q_EMIT messageChanged();
+    }
     Q_EMIT messageRemoved(messageId);
 }
 

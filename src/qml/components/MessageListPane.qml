@@ -30,6 +30,30 @@ ColumnLayout {
         return folderModel.folderNameFor(activeFolderId, activeFolderRole)
     }
 
+    function openRow(row) {
+        const item = threadListModel.messageAt(row)
+        if (!item || !item.messageId) {
+            listPane.selectedMessageId = 0
+            return
+        }
+        messageList.currentIndex = row
+        listPane.selectedMessageId = item.messageId
+        markReadTimer.stop()
+        if (item.unread) {
+            const delay = appSettings.markReadDelay
+            if (delay === "immediately") {
+                messageController.toggleRead(item.messageId, true)
+                threadListModel.updateFlagsOptimistic(item.messageId, false, item.starred)
+            } else if (delay === "2s" || delay === "5s") {
+                markReadTimer.pendingMessageId = item.messageId
+                markReadTimer.pendingStarred = item.starred
+                markReadTimer.interval = (delay === "5s") ? 5000 : 2000
+                markReadTimer.restart()
+            }
+        }
+        listPane.messageSelected(item.accountId, item.messageId, item.senderName, item.subject, item.snippet)
+    }
+
     Connections {
         target: folderModel
         function onModelReset() {
@@ -614,11 +638,24 @@ ColumnLayout {
                     }
                 }
                 onClicked: {
-                    for (const id of listPane.selectedIds) {
+                    let removedSelectedRow = -1
+                    const ids = listPane.selectedIds.slice()
+                    for (const id of ids) {
+                        if (id === listPane.selectedMessageId) {
+                            removedSelectedRow = Math.max(0, messageList.currentIndex)
+                        }
                         messageController.deleteMessage(id)
                         threadListModel.removeMessageOptimistic(id)
                     }
                     listPane.clearSelection()
+                    if (removedSelectedRow >= 0) {
+                        const nextRow = Math.min(removedSelectedRow, messageList.count - 1)
+                        if (nextRow >= 0) {
+                            listPane.openRow(nextRow)
+                        } else {
+                            listPane.selectedMessageId = 0
+                        }
+                    }
                 }
             }
 
@@ -1067,6 +1104,17 @@ ColumnLayout {
                         })
                     }
                 }
+                function onMessageRemovedAt(removedMessageId, row) {
+                    if (listPane.selectionMode || removedMessageId !== listPane.selectedMessageId) {
+                        return
+                    }
+                    const nextRow = Math.min(row, messageList.count - 1)
+                    if (nextRow >= 0) {
+                        listPane.openRow(nextRow)
+                    } else {
+                        listPane.selectedMessageId = 0
+                    }
+                }
             }
 
             Controls.ScrollBar.vertical: Controls.ScrollBar {
@@ -1267,6 +1315,7 @@ ColumnLayout {
                         listPane.toggleSelection(model.messageId)
                         return
                     }
+                    messageList.currentIndex = index
                     listPane.selectedMessageId = model.messageId
                     markReadTimer.stop()
                     if (model.unread) {
