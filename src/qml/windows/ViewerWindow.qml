@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import com.pelliper.app
-import "../pages"
 
 Controls.ApplicationWindow {
     id: viewerWin

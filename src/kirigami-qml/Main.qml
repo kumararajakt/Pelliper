@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import com.pelliper.app
 
 Kirigami.ApplicationWindow {
     id: root
@@ -44,7 +45,7 @@ Kirigami.ApplicationWindow {
     }
 
     function openViewerWindow() {
-        const comp = Qt.createComponent("windows/ViewerWindow.qml")
+        const comp = Qt.createComponent("com.pelliper.app", "ViewerWindow")
         if (comp.status === Component.Ready) {
             comp.createObject(root, {
                 "selectedFolderId": root.selectedFolderId,

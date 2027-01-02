@@ -3,7 +3,6 @@ import QtQuick.Controls as Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import com.pelliper.app
-import "../components"
 
 Controls.ApplicationWindow {
     id: composer

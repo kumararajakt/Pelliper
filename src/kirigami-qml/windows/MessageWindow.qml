@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
-import "../components"
+import com.pelliper.app
 
 Kirigami.ApplicationWindow {
     id: msgWin

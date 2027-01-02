@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls as Controls
 import com.pelliper.app
 import org.kde.kirigami as Kirigami
-import "../components"
 
 Kirigami.Page {
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None

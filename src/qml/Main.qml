@@ -2,9 +2,6 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import com.pelliper.app
-import "components"
-import "pages"
-import "dialogs"
 
 Controls.ApplicationWindow {
     id: root
@@ -61,7 +58,7 @@ Controls.ApplicationWindow {
     }
 
     function openViewerWindow() {
-        const comp = Qt.createComponent("windows/ViewerWindow.qml")
+        const comp = Qt.createComponent("com.pelliper.app", "ViewerWindow")
         if (comp.status === Component.Ready) {
             comp.createObject(root, {
                 "selectedFolderId": root.selectedFolderId,

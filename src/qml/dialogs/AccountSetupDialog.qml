@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import com.pelliper.app
-import "../components"
 
 Controls.Dialog {
     id: wizard

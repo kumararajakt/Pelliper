@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
-import "../pages"
+import com.pelliper.app
 
 Kirigami.ApplicationWindow {
     id: viewerWin
