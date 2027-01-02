@@ -13,7 +13,7 @@
 #include <QWindow>
 
 #ifndef PELLIPER_VERSION
-#define PELLIPER_VERSION "0.1.8"
+#define PELLIPER_VERSION "0.2.0"
 #endif
 
 int main(int argc, char *argv[])
