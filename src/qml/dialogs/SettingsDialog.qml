@@ -43,8 +43,7 @@ Controls.Dialog {
         { title: qsTr("Shortcuts"), icon: "general", keywords: "shortcuts keyboard navigation" },
         { title: qsTr("Rules"), icon: "general", keywords: "rules sieve filter block sender" },
         { title: qsTr("Data & Storage"), icon: "general", keywords: "data storage cache database export" },
-        { title: qsTr("Network"), icon: "general", keywords: "network proxy http socks5" },
-        { title: qsTr("About"), icon: "general", keywords: "about version pelliper" }
+        { title: qsTr("Network"), icon: "general", keywords: "network proxy http socks5" }
     ]
 
     RowLayout {
@@ -835,19 +834,6 @@ Controls.Dialog {
                         font.pointSize: Theme.smallFont.pointSize
                         wrapMode: Text.WordWrap
                     }
-                }
-            }
-
-            // Page 7: About
-            Controls.ScrollView {
-                contentWidth: availableWidth
-                padding: Theme.largeSpacing * 1.5
-                ColumnLayout {
-                    spacing: Theme.largeSpacing
-                    Controls.Label { text: qsTr("About Pelliper"); font.bold: true; font.pixelSize: 18; color: Theme.textColor }
-                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separatorColor }
-                    Controls.Label { text: qsTr("Pelliper Email Client v%1").arg(Qt.application.version) }
-                    Controls.Label { text: qsTr("Independent Qt 6 / QML desktop client backed by pelliper-daemon (Rust)."); wrapMode: Text.WordWrap }
                 }
             }
         }

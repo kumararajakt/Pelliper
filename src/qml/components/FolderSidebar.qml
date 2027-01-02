@@ -24,6 +24,14 @@ Rectangle {
         return ""
     }
 
+    function chevronIconSvg(expanded, colorStr) {
+        const c = encodeURIComponent(colorStr.toString())
+        const path = expanded
+            ? "<path d='M4 6l4 4 4-4' fill='none' stroke='" + c + "' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>"
+            : "<path d='M6 4l4 4-4 4' fill='none' stroke='" + c + "' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>"
+        return "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>" + path + "</svg>"
+    }
+
     function folderIconSvg(role, colorStr) {
         const c = encodeURIComponent(colorStr.toString())
         let path = ""
@@ -140,6 +148,7 @@ Rectangle {
                         Layout.preferredWidth: (model.depth + (model.isUnified ? 0 : 1)) * Theme.largeSpacing
                     }
                     Controls.ToolButton {
+                        id: expandBtn
                         visible: !model.isHeader || model.hasChildren
                         enabled: model.hasChildren
                         opacity: model.hasChildren ? 1.0 : 0.0
@@ -147,12 +156,18 @@ Rectangle {
                         implicitHeight: Theme.iconSizeSmall
                         padding: 0
                         flat: true
-                        contentItem: Controls.Label {
-                            text: model.expanded ? "▾" : "▸"
-                            color: folderDelegate.highlighted ? Theme.highlightedTextColor : Theme.textColor
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            font.pixelSize: 12
+                        background: Item {}
+                        contentItem: Image {
+                            sourceSize.width: 28
+                            sourceSize.height: 28
+                            width: 14
+                            height: 14
+                            fillMode: Image.PreserveAspectFit
+                            opacity: (folderDelegate.highlighted || expandBtn.hovered) ? 1.0 : 0.75
+                            source: sidebar.chevronIconSvg(
+                                model.expanded,
+                                folderDelegate.highlighted ? Theme.highlightedTextColor : Theme.textColor
+                            )
                         }
                         onClicked: folderModel.toggleCollapsed(model.collapseKey)
                     }

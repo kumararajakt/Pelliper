@@ -994,10 +994,19 @@ ColumnLayout {
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
                     spacing: 6
-                    Controls.Label {
-                        text: listPane.collapsedDateGroups[section] ? "▸" : "▾"
-                        color: Theme.disabledTextColor
-                        font.pixelSize: 11
+                    Image {
+                        Layout.preferredWidth: 12
+                        Layout.preferredHeight: 12
+                        sourceSize.width: 24
+                        sourceSize.height: 24
+                        fillMode: Image.PreserveAspectFit
+                        source: {
+                            const c = encodeURIComponent(Theme.disabledTextColor.toString())
+                            const path = listPane.collapsedDateGroups[section]
+                                ? "<path d='M6 4l4 4-4 4' fill='none' stroke='" + c + "' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>"
+                                : "<path d='M4 6l4 4 4-4' fill='none' stroke='" + c + "' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>"
+                            return "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>" + path + "</svg>"
+                        }
                     }
                     Controls.Label {
                         Layout.fillWidth: true
