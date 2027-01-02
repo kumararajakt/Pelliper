@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls as Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import Qt.labs.platform as Platform
 import com.pelliper.calendar
@@ -400,6 +401,40 @@ Controls.ApplicationWindow {
                                 onClicked: calendarController.syncCalendar(modelData.id)
                                 Controls.ToolTip { y: parent.height + 6; delay: 450; visible: parent.hovered && !parent.down; text: qsTr("Sync CalDAV") }
                             }
+                        }
+
+                        Controls.Menu {
+                            id: calContextMenu
+                            Controls.MenuItem {
+                                text: qsTr("Edit…")
+                                onTriggered: {
+                                    editCalPopup.targetCalendarId = modelData.id
+                                    editCalName.text = modelData.name || ""
+                                    editCalPopup.selectedColor = modelData.color || "#3b82f6"
+                                    editCalPopup.open()
+                                }
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Export (.ics)…")
+                                onTriggered: {
+                                    exportCalDialog.targetCalendarId = modelData.id
+                                    exportCalDialog.open()
+                                }
+                            }
+                            Controls.MenuSeparator {}
+                            Controls.MenuItem {
+                                text: qsTr("Delete")
+                                onTriggered: {
+                                    deleteCalConfirmPopup.targetCalendarId = modelData.id
+                                    deleteCalConfirmPopup.targetCalendarName = modelData.name || qsTr("this calendar")
+                                    deleteCalConfirmPopup.open()
+                                }
+                            }
+                        }
+
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: calContextMenu.popup()
                         }
                     }
                 }
@@ -1190,5 +1225,161 @@ Controls.ApplicationWindow {
                 }
             }
         }
+    }
+
+    Controls.Popup {
+        id: editCalPopup
+        modal: true
+        anchors.centerIn: Controls.Overlay.overlay
+        width: 380
+        padding: 20
+
+        property double targetCalendarId: 0
+        property string selectedColor: "#3b82f6"
+
+        background: Rectangle {
+            radius: 12
+            color: Theme.baseColor
+            border.width: 1
+            border.color: Theme.separatorColor
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+            Controls.Label {
+                text: qsTr("Edit Calendar")
+                font.bold: true
+                font.pixelSize: 16
+                color: Theme.textColor
+            }
+            Controls.TextField {
+                id: editCalName
+                Layout.fillWidth: true
+                placeholderText: qsTr("Calendar name")
+            }
+            Controls.Label {
+                text: qsTr("Color")
+                color: Theme.disabledTextColor
+                font.pointSize: Theme.smallFont.pointSize
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Repeater {
+                    model: ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#06b6d4", "#64748b"]
+                    delegate: Rectangle {
+                        width: 24
+                        height: 24
+                        radius: 12
+                        color: modelData
+                        border.width: editCalPopup.selectedColor.toLowerCase() === modelData ? 2.5 : 0
+                        border.color: Theme.textColor
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: editCalPopup.selectedColor = modelData
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                Controls.Button {
+                    text: qsTr("Cancel")
+                    onClicked: editCalPopup.close()
+                }
+                Controls.Button {
+                    text: qsTr("Save")
+                    highlighted: true
+                    palette.buttonText: Theme.highlightedTextColor
+                    palette.brightText: Theme.highlightedTextColor
+                    enabled: editCalName.text.trim().length > 0
+                    contentItem: Controls.Label {
+                        text: parent.text
+                        font: parent.font
+                        color: Theme.highlightedTextColor
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
+                    onClicked: {
+                        calendarController.updateCalendar(editCalPopup.targetCalendarId, editCalName.text.trim(), editCalPopup.selectedColor)
+                        editCalPopup.close()
+                    }
+                }
+            }
+        }
+    }
+
+    Controls.Popup {
+        id: deleteCalConfirmPopup
+        modal: true
+        anchors.centerIn: Controls.Overlay.overlay
+        width: 360
+        padding: 20
+
+        property double targetCalendarId: 0
+        property string targetCalendarName: ""
+
+        background: Rectangle {
+            radius: 12
+            color: Theme.baseColor
+            border.width: 1
+            border.color: Theme.separatorColor
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+            Controls.Label {
+                text: qsTr("Delete Calendar?")
+                font.bold: true
+                font.pixelSize: 16
+                color: Theme.textColor
+            }
+            Controls.Label {
+                Layout.fillWidth: true
+                text: qsTr("Delete \"%1\" and all of its local events?").arg(deleteCalConfirmPopup.targetCalendarName)
+                color: Theme.disabledTextColor
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                Controls.Button {
+                    text: qsTr("Cancel")
+                    onClicked: deleteCalConfirmPopup.close()
+                }
+                Controls.Button {
+                    text: qsTr("Delete")
+                    highlighted: true
+                    palette.buttonText: Theme.highlightedTextColor
+                    palette.brightText: Theme.highlightedTextColor
+                    contentItem: Controls.Label {
+                        text: parent.text
+                        font: parent.font
+                        color: Theme.highlightedTextColor
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
+                    onClicked: {
+                        calendarController.deleteCalendar(deleteCalConfirmPopup.targetCalendarId)
+                        deleteCalConfirmPopup.close()
+                    }
+                }
+            }
+        }
+    }
+
+    FileDialog {
+        id: exportCalDialog
+        property double targetCalendarId: 0
+        fileMode: FileDialog.SaveFile
+        title: qsTr("Export Calendar")
+        nameFilters: ["iCalendar (*.ics)"]
+        onAccepted: calendarController.exportCalendar(targetCalendarId, selectedFile)
     }
 }

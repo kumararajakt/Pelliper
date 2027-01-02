@@ -1,8 +1,12 @@
 #include "CalendarController.h"
 #include "../ipc/DaemonClient.h"
 
+#include <QDateTime>
 #include <QDesktopServices>
+#include <QFile>
 #include <QJsonArray>
+#include <QTextStream>
+#include <QTimeZone>
 #include <QUrl>
 
 CalendarController::CalendarController(DaemonClient *client, QObject *parent)
@@ -43,6 +47,36 @@ void CalendarController::createCalendar(const QString &name,
     params.insert(QStringLiteral("password"), password);
     m_client->sendRequest(QStringLiteral("calendar.create"), params);
     refreshCalendars();
+}
+
+void CalendarController::updateCalendar(qint64 calendarId, const QString &name, const QString &color)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("id"), calendarId);
+    params.insert(QStringLiteral("name"), name.trimmed());
+    params.insert(QStringLiteral("color"), color.trimmed());
+    m_client->sendRequest(QStringLiteral("calendar.update"), params);
+    refreshCalendars();
+    if (m_lastEndTs > m_lastStartTs) {
+        loadEvents(m_lastStartTs, m_lastEndTs);
+    }
+}
+
+void CalendarController::exportCalendar(qint64 calendarId, const QUrl &destUrl)
+{
+    QString localPath = destUrl.isLocalFile() ? destUrl.toLocalFile() : destUrl.toString();
+    if (localPath.isEmpty()) {
+        return;
+    }
+    if (!localPath.endsWith(QStringLiteral(".ics"), Qt::CaseInsensitive)) {
+        localPath.append(QStringLiteral(".ics"));
+    }
+    m_pendingExportCalendarId = calendarId;
+    m_pendingExportPath = localPath;
+    QJsonObject params;
+    params.insert(QStringLiteral("start_ts"), 0);
+    params.insert(QStringLiteral("end_ts"), static_cast<qint64>(4102444800LL));
+    m_exportEventsReqId = m_client->sendRequest(QStringLiteral("calendar.list_events"), params);
 }
 
 void CalendarController::deleteCalendar(qint64 calendarId)
@@ -172,6 +206,82 @@ void CalendarController::onResponse(int id, const QJsonObject &result, const QJs
             m_events = out;
             Q_EMIT eventsChanged();
         }
+        return;
+    }
+
+    if (id == m_exportEventsReqId) {
+        m_exportEventsReqId = -1;
+        if (!error.isEmpty()) {
+            Q_EMIT calendarError(error.value(QStringLiteral("message")).toString());
+            return;
+        }
+        QString calName = QStringLiteral("Pelliper Calendar");
+        for (const auto &v : m_calendars) {
+            const QVariantMap m = v.toMap();
+            if (m.value(QStringLiteral("id")).toLongLong() == m_pendingExportCalendarId) {
+                calName = m.value(QStringLiteral("name")).toString();
+                break;
+            }
+        }
+        auto escapeIcs = [](QString s) {
+            s.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
+            s.replace(QLatin1Char(';'), QStringLiteral("\\;"));
+            s.replace(QLatin1Char(','), QStringLiteral("\\,"));
+            s.replace(QStringLiteral("\r\n"), QStringLiteral("\\n"));
+            s.replace(QLatin1Char('\n'), QStringLiteral("\\n"));
+            return s;
+        };
+        QFile file(m_pendingExportPath);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+            Q_EMIT calendarError(QStringLiteral("Failed to write %1").arg(m_pendingExportPath));
+            return;
+        }
+        QTextStream out(&file);
+        out << "BEGIN:VCALENDAR\r\n"
+            << "VERSION:2.0\r\n"
+            << "PRODID:-//Pelliper//Calendar//EN\r\n"
+            << "X-WR-CALNAME:" << escapeIcs(calName) << "\r\n";
+
+        int exported = 0;
+        const auto arr = result.value(QStringLiteral("events")).toArray();
+        for (const auto &v : arr) {
+            const QJsonObject ev = v.toObject();
+            if (ev.value(QStringLiteral("calendar_id")).toInteger() != m_pendingExportCalendarId) {
+                continue;
+            }
+            const bool allDay = ev.value(QStringLiteral("all_day")).toBool();
+            const qint64 startTs = ev.value(QStringLiteral("start_ts")).toInteger();
+            const qint64 endTs = ev.value(QStringLiteral("end_ts")).toInteger();
+            const QDateTime startDt = QDateTime::fromSecsSinceEpoch(startTs, QTimeZone::utc());
+            const QDateTime endDt = QDateTime::fromSecsSinceEpoch(qMax(endTs, startTs), QTimeZone::utc());
+            QString uid = ev.value(QStringLiteral("uid")).toString();
+            if (uid.isEmpty()) {
+                uid = QStringLiteral("pelliper-%1").arg(ev.value(QStringLiteral("id")).toInteger());
+            }
+            out << "BEGIN:VEVENT\r\n"
+                << "UID:" << escapeIcs(uid) << "\r\n";
+            if (allDay) {
+                out << "DTSTART;VALUE=DATE:" << startDt.toString(QStringLiteral("yyyyMMdd")) << "\r\n"
+                    << "DTEND;VALUE=DATE:" << endDt.toString(QStringLiteral("yyyyMMdd")) << "\r\n";
+            } else {
+                out << "DTSTART:" << startDt.toString(QStringLiteral("yyyyMMdd'T'HHmmss'Z'")) << "\r\n"
+                    << "DTEND:" << endDt.toString(QStringLiteral("yyyyMMdd'T'HHmmss'Z'")) << "\r\n";
+            }
+            out << "SUMMARY:" << escapeIcs(ev.value(QStringLiteral("title")).toString()) << "\r\n";
+            const QString desc = ev.value(QStringLiteral("description")).toString();
+            if (!desc.isEmpty()) {
+                out << "DESCRIPTION:" << escapeIcs(desc) << "\r\n";
+            }
+            const QString loc = ev.value(QStringLiteral("location")).toString();
+            if (!loc.isEmpty()) {
+                out << "LOCATION:" << escapeIcs(loc) << "\r\n";
+            }
+            out << "END:VEVENT\r\n";
+            ++exported;
+        }
+        out << "END:VCALENDAR\r\n";
+        file.close();
+        Q_EMIT calendarExported(m_pendingExportPath, exported);
         return;
     }
 
