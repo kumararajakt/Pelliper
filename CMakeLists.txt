@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(pelliper VERSION 0.2.0 LANGUAGES CXX)
+project(pelliper VERSION 0.2.1 LANGUAGES CXX)
 
 option(PELLIPER_USE_KDE "Build with KDE Frameworks and Kirigami UI" OFF)
 
