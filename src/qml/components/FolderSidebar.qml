@@ -5,7 +5,6 @@ import com.pelliper.app
 
 Rectangle {
     id: sidebar
-    color: Theme.alternateBackgroundColor
 
     property double selectedFolderId: 0
     property string selectedFolderRole: "inbox"
