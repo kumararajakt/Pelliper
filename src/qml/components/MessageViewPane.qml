@@ -781,6 +781,16 @@ Item {
                     Controls.Button {
                         text: qsTr("Send Receipt")
                         highlighted: true
+                        palette.buttonText: Theme.highlightedTextColor
+                        palette.brightText: Theme.highlightedTextColor
+                        contentItem: Controls.Label {
+                            text: parent.text
+                            font: parent.font
+                            color: Theme.highlightedTextColor
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
                         onClicked: messageController.sendReadReceipt(messageController.messageId, true)
                     }
                     Controls.Button {
@@ -819,6 +829,16 @@ Item {
                     Controls.Button {
                         text: qsTr("Load Images")
                         highlighted: true
+                        palette.buttonText: Theme.highlightedTextColor
+                        palette.brightText: Theme.highlightedTextColor
+                        contentItem: Controls.Label {
+                            text: parent.text
+                            font: parent.font
+                            color: Theme.highlightedTextColor
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
                         onClicked: viewPane.allowRemoteImagesForMessage = true
                     }
                     Controls.Button {
@@ -859,6 +879,16 @@ Item {
                     Controls.Button {
                         text: qsTr("Copy Code")
                         highlighted: true
+                        palette.buttonText: Theme.highlightedTextColor
+                        palette.brightText: Theme.highlightedTextColor
+                        contentItem: Controls.Label {
+                            text: parent.text
+                            font: parent.font
+                            color: Theme.highlightedTextColor
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
                         onClicked: messageController.copyToClipboard(messageController.otpCode)
                     }
                 }
@@ -938,6 +968,16 @@ Item {
                     Controls.Button {
                         text: qsTr("Accept")
                         highlighted: true
+                        palette.buttonText: Theme.highlightedTextColor
+                        palette.brightText: Theme.highlightedTextColor
+                        contentItem: Controls.Label {
+                            text: parent.text
+                            font: parent.font
+                            color: Theme.highlightedTextColor
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
                         onClicked: calendarController.importIcsAndRespond(messageController.accountId, messageController.textPlain, "accepted")
                     }
                     Controls.Button {

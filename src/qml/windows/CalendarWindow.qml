@@ -902,7 +902,17 @@ Controls.ApplicationWindow {
                 Controls.Button {
                     text: qsTr("Add Event")
                     highlighted: true
+                    palette.buttonText: Theme.highlightedTextColor
+                    palette.brightText: Theme.highlightedTextColor
                     enabled: evTitle.text.trim().length > 0
+                    contentItem: Controls.Label {
+                        text: parent.text
+                        font: parent.font
+                        color: Theme.highlightedTextColor
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
                     onClicked: {
                         const startTs = evAllDay.checked
                             ? Math.floor(new Date(calWin.viewYear, calWin.viewMonth, calWin.selectedDay, 0, 0, 0).getTime() / 1000)
@@ -1036,14 +1046,34 @@ Controls.ApplicationWindow {
                     visible: calProviderCombo.keys[calProviderCombo.currentIndex] === "google"
                     text: qsTr("Sign in with Google")
                     highlighted: true
+                    palette.buttonText: Theme.highlightedTextColor
+                    palette.brightText: Theme.highlightedTextColor
                     enabled: gcalEmail.text.trim().length > 0
+                    contentItem: Controls.Label {
+                        text: parent.text
+                        font: parent.font
+                        color: Theme.highlightedTextColor
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
                     onClicked: calendarController.startGoogleOAuth(gcalEmail.text.trim())
                 }
                 Controls.Button {
                     visible: calProviderCombo.keys[calProviderCombo.currentIndex] !== "google"
                     text: qsTr("Add")
                     highlighted: true
+                    palette.buttonText: Theme.highlightedTextColor
+                    palette.brightText: Theme.highlightedTextColor
                     enabled: calName.text.trim().length > 0
+                    contentItem: Controls.Label {
+                        text: parent.text
+                        font: parent.font
+                        color: Theme.highlightedTextColor
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
                     onClicked: {
                         const url = calProviderCombo.keys[calProviderCombo.currentIndex] === "local" ? "" : calUrl.text
                         calendarController.createCalendar(calName.text, "#3b82f6", url, calUser.text, calPass.text)

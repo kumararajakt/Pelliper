@@ -341,6 +341,7 @@ Controls.Dialog {
                 id: accountsScroll
                 contentWidth: availableWidth
                 padding: Theme.largeSpacing * 1.5
+                property double expandedAccountId: -1
 
                 ColumnLayout {
                     width: accountsScroll.availableWidth
@@ -368,12 +369,15 @@ Controls.Dialog {
                     Repeater {
                         model: accountController.accounts
                         delegate: Rectangle {
+                            id: accountCard
+                            readonly property bool expanded: accountsScroll.expandedAccountId === modelData.id
                             Layout.fillWidth: true
-                            implicitHeight: cardCol.implicitHeight + Theme.largeSpacing * 2
+                            implicitHeight: cardCol.implicitHeight
                             radius: 6
                             color: Theme.baseColor
                             border.width: 1
                             border.color: Theme.separatorColor
+                            clip: true
 
                             ColumnLayout {
                                 id: cardCol
@@ -381,25 +385,81 @@ Controls.Dialog {
                                     left: parent.left
                                     right: parent.right
                                     top: parent.top
-                                    margins: Theme.largeSpacing
                                 }
-                                spacing: Theme.smallSpacing
+                                spacing: 0
 
-                                RowLayout {
+                                Rectangle {
                                     Layout.fillWidth: true
-                                    Controls.Label {
-                                        Layout.fillWidth: true
-                                        text: modelData.email
-                                        font.bold: true
+                                    implicitHeight: headerRow.implicitHeight + Theme.largeSpacing * 2
+                                    color: headerMouse.containsMouse ? Theme.hoverColor : "transparent"
+
+                                    MouseArea {
+                                        id: headerMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            accountsScroll.expandedAccountId = accountCard.expanded ? -1 : modelData.id
+                                        }
                                     }
-                                    Controls.Switch {
-                                        id: enabledSwitch
-                                        text: qsTr("Enabled")
-                                        checked: modelData.enabled
+
+                                    RowLayout {
+                                        id: headerRow
+                                        anchors {
+                                            left: parent.left
+                                            right: parent.right
+                                            verticalCenter: parent.verticalCenter
+                                            leftMargin: Theme.largeSpacing
+                                            rightMargin: Theme.largeSpacing
+                                        }
+                                        spacing: Theme.mediumSpacing
+
+                                        Image {
+                                            Layout.preferredWidth: 14
+                                            Layout.preferredHeight: 14
+                                            sourceSize.width: 28
+                                            sourceSize.height: 28
+                                            fillMode: Image.PreserveAspectFit
+                                            opacity: 0.75
+                                            source: {
+                                                const c = encodeURIComponent(Theme.textColor.toString())
+                                                const path = accountCard.expanded
+                                                    ? "<path d='M4 6l4 4 4-4' fill='none' stroke='" + c + "' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>"
+                                                    : "<path d='M6 4l4 4-4 4' fill='none' stroke='" + c + "' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>"
+                                                return "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>" + path + "</svg>"
+                                            }
+                                        }
+
+                                        Controls.Label {
+                                            Layout.fillWidth: true
+                                            text: modelData.email
+                                            font.bold: true
+                                            color: Theme.textColor
+                                            elide: Text.ElideRight
+                                        }
+
+                                        Controls.Switch {
+                                            id: enabledSwitch
+                                            text: qsTr("Enabled")
+                                            checked: modelData.enabled
+                                        }
                                     }
                                 }
 
-                                GridLayout {
+                                Rectangle {
+                                    visible: accountCard.expanded
+                                    Layout.fillWidth: true
+                                    height: 1
+                                    color: Theme.separatorColor
+                                }
+
+                                ColumnLayout {
+                                    visible: accountCard.expanded
+                                    Layout.fillWidth: true
+                                    Layout.margins: Theme.largeSpacing
+                                    spacing: Theme.smallSpacing
+
+                                    GridLayout {
                                     Layout.fillWidth: true
                                     columns: 2
                                     columnSpacing: Theme.largeSpacing
@@ -592,7 +652,17 @@ Controls.Dialog {
                                     Item { Layout.fillWidth: true }
                                     Controls.Button {
                                         highlighted: true
+                                        palette.buttonText: Theme.highlightedTextColor
+                                        palette.brightText: Theme.highlightedTextColor
                                         text: qsTr("Save")
+                                        contentItem: Controls.Label {
+                                            text: parent.text
+                                            font: parent.font
+                                            color: Theme.highlightedTextColor
+                                            horizontalAlignment: Text.AlignHCenter
+                                            verticalAlignment: Text.AlignVCenter
+                                            elide: Text.ElideRight
+                                        }
                                         onClicked: {
                                             accountController.updateAccount(
                                                 modelData.id,
@@ -618,6 +688,7 @@ Controls.Dialog {
                                             )
                                         }
                                     }
+                                }
                                 }
                             }
                         }

@@ -353,9 +353,19 @@ Controls.Dialog {
 
             Controls.Button {
                 highlighted: true
+                palette.buttonText: Theme.highlightedTextColor
+                palette.brightText: Theme.highlightedTextColor
                 visible: !(wizard.step === 3 && wizard.authType === "oauth2")
                 enabled: !accountController.busy && (wizard.step !== 1 || wizard.isValidEmail(emailField.text))
                 text: wizard.step === 3 ? qsTr("Connect") : (wizard.step === 1 ? qsTr("OK") : qsTr("Continue"))
+                contentItem: Controls.Label {
+                    text: parent.text
+                    font: parent.font
+                    color: Theme.highlightedTextColor
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
                 onClicked: {
                     errorBanner.visible = false
                     if (wizard.step === 1) {

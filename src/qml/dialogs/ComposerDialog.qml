@@ -541,8 +541,19 @@ Controls.ApplicationWindow {
             }
             Controls.Button {
                 highlighted: true
+                palette.buttonText: Theme.highlightedTextColor
+                palette.brightText: Theme.highlightedTextColor
                 icon.name: "mail-send"
+                icon.color: Theme.highlightedTextColor
                 text: sendLaterCombo.currentIndex > 0 ? qsTr("Schedule") : qsTr("Send")
+                contentItem: Controls.Label {
+                    text: parent.text
+                    font: parent.font
+                    color: Theme.highlightedTextColor
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
                 enabled: toField.text.trim().length > 0
                 onClicked: {
                     if (appSettings.attachmentReminder
@@ -605,6 +616,16 @@ Controls.ApplicationWindow {
                 Controls.Button {
                     text: qsTr("Send Anyway")
                     highlighted: true
+                    palette.buttonText: Theme.highlightedTextColor
+                    palette.brightText: Theme.highlightedTextColor
+                    contentItem: Controls.Label {
+                        text: parent.text
+                        font: parent.font
+                        color: Theme.highlightedTextColor
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
                     onClicked: {
                         attachmentReminderPopup.close()
                         composer.performSend()

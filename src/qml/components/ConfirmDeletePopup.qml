@@ -33,6 +33,16 @@ Controls.Popup {
             Controls.Button {
                 text: qsTr("Delete Permanently")
                 highlighted: true
+                palette.buttonText: Theme.highlightedTextColor
+                palette.brightText: Theme.highlightedTextColor
+                contentItem: Controls.Label {
+                    text: parent.text
+                    font: parent.font
+                    color: Theme.highlightedTextColor
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
                 onClicked: {
                     confirmPopup.confirmed()
                     confirmPopup.close()
