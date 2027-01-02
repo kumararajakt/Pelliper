@@ -507,6 +507,18 @@ void AppSettings::setCloseToTray(bool close)
     Q_EMIT closeToTrayChanged();
 }
 
+bool AppSettings::quitDaemonOnExit() const
+{
+    return m_settings.value(QStringLiteral("ui/quitDaemonOnExit"), false).toBool();
+}
+
+void AppSettings::setQuitDaemonOnExit(bool quit)
+{
+    if (quitDaemonOnExit() == quit) return;
+    m_settings.setValue(QStringLiteral("ui/quitDaemonOnExit"), quit);
+    Q_EMIT quitDaemonOnExitChanged();
+}
+
 bool AppSettings::startMinimized() const
 {
     return m_settings.value(QStringLiteral("ui/startMinimized"), false).toBool();

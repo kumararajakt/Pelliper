@@ -34,6 +34,7 @@ class AppSettings : public QObject
     Q_PROPERTY(QString clockFormat READ clockFormat WRITE setClockFormat NOTIFY clockFormatChanged)
     Q_PROPERTY(double textScale READ textScale WRITE setTextScale NOTIFY textScaleChanged)
     Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY closeToTrayChanged)
+    Q_PROPERTY(bool quitDaemonOnExit READ quitDaemonOnExit WRITE setQuitDaemonOnExit NOTIFY quitDaemonOnExitChanged)
     Q_PROPERTY(bool startMinimized READ startMinimized WRITE setStartMinimized NOTIFY startMinimizedChanged)
     Q_PROPERTY(bool launchAtLogin READ launchAtLogin WRITE setLaunchAtLogin NOTIFY launchAtLoginChanged)
     Q_PROPERTY(QString downloadDir READ downloadDir WRITE setDownloadDir NOTIFY downloadDirChanged)
@@ -113,6 +114,8 @@ public:
     void setTextScale(double scale);
     bool closeToTray() const;
     void setCloseToTray(bool close);
+    bool quitDaemonOnExit() const;
+    void setQuitDaemonOnExit(bool quit);
     bool startMinimized() const;
     void setStartMinimized(bool minimized);
     bool launchAtLogin() const;
@@ -165,6 +168,7 @@ Q_SIGNALS:
     void clockFormatChanged();
     void textScaleChanged();
     void closeToTrayChanged();
+    void quitDaemonOnExitChanged();
     void startMinimizedChanged();
     void launchAtLoginChanged();
     void downloadDirChanged();

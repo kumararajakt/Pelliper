@@ -90,6 +90,16 @@ int DaemonClient::sendRequest(const QString &method, const QJsonObject &params)
     return id;
 }
 
+void DaemonClient::shutdownDaemon()
+{
+    if (!m_connected) {
+        return;
+    }
+    sendRequest(QStringLiteral("daemon.shutdown"));
+    m_socket->flush();
+    m_socket->waitForBytesWritten(300);
+}
+
 void DaemonClient::onConnected()
 {
     m_connected = true;

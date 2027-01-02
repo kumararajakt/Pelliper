@@ -313,5 +313,11 @@ int main(int argc, char *argv[])
         QObject::connect(&appSettings, &AppSettings::trayUnreadBadgeChanged, tray, updateTrayBadge);
     }
 
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, [&appSettings, &daemonClient]() {
+        if (appSettings.quitDaemonOnExit()) {
+            daemonClient.shutdownDaemon();
+        }
+    });
+
     return app.exec();
 }

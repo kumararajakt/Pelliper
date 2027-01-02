@@ -37,7 +37,7 @@ Controls.Dialog {
     }
 
     readonly property var sections: [
-        { title: qsTr("General"), icon: "general", keywords: "general theme font density clock tray autostart download" },
+        { title: qsTr("General"), icon: "general", keywords: "general theme font density clock tray autostart download daemon quit" },
         { title: qsTr("Accounts"), icon: "accounts", keywords: "accounts signature tls imap smtp oauth" },
         { title: qsTr("Notifications"), icon: "general", keywords: "notifications sound badge unread" },
         { title: qsTr("Shortcuts"), icon: "general", keywords: "shortcuts keyboard navigation" },
@@ -300,6 +300,11 @@ Controls.Dialog {
                                 text: qsTr("Launch at login")
                                 checked: appSettings.launchAtLogin
                                 onToggled: appSettings.launchAtLogin = checked
+                            }
+                            Controls.CheckBox {
+                                text: qsTr("Quit background sync daemon when quitting Pelliper")
+                                checked: appSettings.quitDaemonOnExit
+                                onToggled: appSettings.quitDaemonOnExit = checked
                             }
                         }
 

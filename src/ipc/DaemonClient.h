@@ -21,6 +21,7 @@ public:
 
     Q_INVOKABLE void connectToDaemon();
     Q_INVOKABLE int sendRequest(const QString &method, const QJsonObject &params = {});
+    Q_INVOKABLE void shutdownDaemon();
 
 Q_SIGNALS:
     void connectedChanged();
