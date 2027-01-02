@@ -8,6 +8,7 @@
 #include <QLocalSocket>
 #include <QPainter>
 #include <QPainterPath>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickImageProvider>
@@ -83,36 +84,70 @@ QIcon makeCalendarDateIcon(const QDate &date)
     return icon;
 }
 
-void writeUserCalendarDateSvg(const QDate &date)
+void writeUserCalendarDateIcons(const QDate &date)
 {
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
     if (dataDir.isEmpty()) {
         return;
     }
-    const QString iconDir = dataDir + QStringLiteral("/icons/hicolor/scalable/apps");
-    QDir().mkpath(iconDir);
-    QFile f(iconDir + QStringLiteral("/com.pelliper.Calendar.svg"));
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
-        return;
+    const QString hicolorDir = dataDir + QStringLiteral("/icons/hicolor");
+
+    // Ensure hicolor index.theme exists in user data dir so XDG icon lookup prioritizes user icons
+    const QString indexThemePath = hicolorDir + QStringLiteral("/index.theme");
+    if (!QFile::exists(indexThemePath)) {
+        QDir().mkpath(hicolorDir);
+        QFile themeFile(indexThemePath);
+        if (themeFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+            themeFile.write(
+                "[Icon Theme]\n"
+                "Name=Hicolor\n"
+                "Comment=Fallback icon theme\n"
+                "Hidden=true\n"
+                "Directories=64x64/apps,128x128/apps,256x256/apps,scalable/apps\n\n"
+                "[64x64/apps]\nSize=64\nContext=Applications\nType=Threshold\n\n"
+                "[128x128/apps]\nSize=128\nContext=Applications\nType=Threshold\n\n"
+                "[256x256/apps]\nSize=256\nContext=Applications\nType=Threshold\n\n"
+                "[scalable/apps]\nMinSize=16\nSize=128\nMaxSize=512\nContext=Applications\nType=Scalable\n");
+        }
     }
-    const QString monthText = date.toString(QStringLiteral("MMM")).toUpper();
-    const QString dayText = QString::number(date.day());
-    const QString svg = QStringLiteral(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\" width=\"128\" height=\"128\">\n"
-        "  <defs>\n"
-        "    <clipPath id=\"squircle\">\n"
-        "      <rect x=\"8\" y=\"8\" width=\"112\" height=\"112\" rx=\"28\"/>\n"
-        "    </clipPath>\n"
-        "  </defs>\n"
-        "  <g clip-path=\"url(#squircle)\">\n"
-        "    <rect x=\"8\" y=\"8\" width=\"112\" height=\"112\" fill=\"#ffffff\"/>\n"
-        "    <rect x=\"8\" y=\"8\" width=\"112\" height=\"36\" fill=\"#ef4444\"/>\n"
-        "  </g>\n"
-        "  <rect x=\"8.75\" y=\"8.75\" width=\"110.5\" height=\"110.5\" rx=\"27.25\" fill=\"none\" stroke=\"#cbd5e1\" stroke-width=\"1.5\"/>\n"
-        "  <text x=\"64\" y=\"33\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"16\" font-weight=\"700\" letter-spacing=\"1.5\" fill=\"#ffffff\">%1</text>\n"
-        "  <text x=\"64\" y=\"97\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"52\" font-weight=\"700\" fill=\"#1e293b\">%2</text>\n"
-        "</svg>\n").arg(monthText, dayText);
-    f.write(svg.toUtf8());
+
+    // Write pre-rendered PNGs (reliable across QtSvg/Cutefish/KDE/GNOME docks)
+    for (int sz : {64, 128, 256}) {
+        const QString pngDir = hicolorDir + QStringLiteral("/%1x%1/apps").arg(sz);
+        QDir().mkpath(pngDir);
+        renderCalendarDateImage(date, sz).save(
+            pngDir + QStringLiteral("/com.pelliper.Calendar.png"), "PNG");
+    }
+
+    // Also write scalable SVG
+    const QString svgDir = hicolorDir + QStringLiteral("/scalable/apps");
+    QDir().mkpath(svgDir);
+    QFile f(svgDir + QStringLiteral("/com.pelliper.Calendar.svg"));
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        const QString monthText = date.toString(QStringLiteral("MMM")).toUpper();
+        const QString dayText = QString::number(date.day());
+        const QString svg = QStringLiteral(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\" width=\"128\" height=\"128\">\n"
+            "  <defs>\n"
+            "    <clipPath id=\"squircle\">\n"
+            "      <rect x=\"8\" y=\"8\" width=\"112\" height=\"112\" rx=\"28\"/>\n"
+            "    </clipPath>\n"
+            "  </defs>\n"
+            "  <g clip-path=\"url(#squircle)\">\n"
+            "    <rect x=\"8\" y=\"8\" width=\"112\" height=\"112\" fill=\"#ffffff\"/>\n"
+            "    <rect x=\"8\" y=\"8\" width=\"112\" height=\"36\" fill=\"#ef4444\"/>\n"
+            "  </g>\n"
+            "  <rect x=\"8.75\" y=\"8.75\" width=\"110.5\" height=\"110.5\" rx=\"27.25\" fill=\"none\" stroke=\"#cbd5e1\" stroke-width=\"1.5\"/>\n"
+            "  <text x=\"64\" y=\"33\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"16\" font-weight=\"700\" letter-spacing=\"1.5\" fill=\"#ffffff\">%1</text>\n"
+            "  <text x=\"64\" y=\"97\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"52\" font-weight=\"700\" fill=\"#1e293b\">%2</text>\n"
+            "</svg>\n").arg(monthText, dayText);
+        f.write(svg.toUtf8());
+    }
+
+    const QString gtkCacheBin = QStandardPaths::findExecutable(QStringLiteral("gtk-update-icon-cache"));
+    if (!gtkCacheBin.isEmpty()) {
+        QProcess::startDetached(gtkCacheBin, { QStringLiteral("-f"), QStringLiteral("-t"), hicolorDir });
+    }
 }
 
 class TodayCalendarIconProvider : public QQuickImageProvider
@@ -151,7 +186,7 @@ int main(int argc, char *argv[])
     auto updateTodayIcon = [&app]() {
         const QDate today = QDate::currentDate();
         app.setWindowIcon(makeCalendarDateIcon(today));
-        writeUserCalendarDateSvg(today);
+        writeUserCalendarDateIcons(today);
     };
     updateTodayIcon();
 
@@ -207,6 +242,13 @@ int main(int argc, char *argv[])
         Qt::QueuedConnection);
 
     engine.loadFromModule(QStringLiteral("com.pelliper.calendar"), QStringLiteral("CalendarWindow"));
+
+    // Explicitly apply the live-date icon to the created QWindow (sets _NET_WM_ICON on X11)
+    for (QObject *obj : engine.rootObjects()) {
+        if (auto *win = qobject_cast<QWindow *>(obj)) {
+            win->setIcon(app.windowIcon());
+        }
+    }
 
     QObject::connect(&midnightTimer, &QTimer::timeout, &app, [&updateTodayIcon, &scheduleMidnightRefresh, &engine, &app]() {
         updateTodayIcon();
