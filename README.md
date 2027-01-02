@@ -45,28 +45,6 @@ Both **Pure Qt 6** (default) and **KDE / Kirigami** (`-DPELLIPER_USE_KDE=ON`) UI
 
 ---
 
-## Architecture
-
-```text
-┌───────────────────┐  ┌─────────────────────┐  ┌─────────────────────┐
-│   pelliper (UI)   │  │  pelliper-calendar  │  │  pelliper-contacts  │
-│  Qt 6 / QML / C++ │  │    Qt 6 / QML       │  │    Qt 6 / QML       │
-└─────────┬─────────┘  └──────────┬──────────┘  └──────────┬──────────┘
-          └───────────────────────┼────────────────────────┘
-                                  │ JSON-RPC 2.0 over Unix socket
-                                  │ ($XDG_RUNTIME_DIR/pelliper/daemon.sock)
-                       ┌──────────▼──────────┐
-                       │   pelliper-daemon   │
-                       │ (Rust git submodule)│
-                       │ IMAP/SMTP/JMAP/DAV  │
-                       │ SQLite & Keyring    │
-                       └─────────────────────┘
-```
-
-- `pelliper-daemon` is auto-spawned on demand by the UI, monitored with a 30s heartbeat, and automatically restarted when a newer binary is installed.
-
----
-
 ## Installation
 
 Pre-built packages for Linux (`x86_64`) are published on the [GitHub Releases](https://github.com/kumararajakt/Pelliper/releases) page in both **Qt** and **Kirigami** variants:
@@ -128,36 +106,6 @@ Point the UI at the locally built daemon binary (or place `pelliper-daemon` alon
 
 ```bash
 PELLIPER_DAEMON_BIN="$PWD/daemon/target/debug/pelliper-daemon" ./build/bin/pelliper
-```
-
-### Running Unit Tests
-
-```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
-cmake --build build --target pelliper_tests -j$(nproc)
-ctest --test-dir build --output-on-failure
-```
-
----
-
-## Project Layout
-
-```text
-├── CMakeLists.txt             # Top-level CMake configuration (Qt 6 / KF6 + CTest)
-├── src/
-│   ├── main.cpp               # Mail app entrypoint, tray icon, single-instance & mailto
-│   ├── calendar_main.cpp      # Calendar app entrypoint + live current-date icon
-│   ├── contacts_main.cpp      # Contacts app entrypoint
-│   ├── app/                   # Controllers, AppSettings, Notifications, Avatars
-│   ├── ipc/                   # DaemonClient (JSON-RPC 2.0 over Unix socket)
-│   ├── models/                # FolderModel (Unified/All, mUTF-7) & ThreadListModel
-│   ├── web/                   # CidSchemeHandler (opaque-token inline CID allowlist)
-│   ├── qml/                   # Shared QML UI + Calendar & Contacts windows
-│   └── kirigami-qml/          # Thin KDE/Kirigami shell overrides
-├── tests/                     # Qt6::Test automated unit test suite
-├── daemon/                    # Rust pelliper-daemon submodule
-├── packaging/                 # Flatpak, Debian, Arch PKGBUILD, AppImage, desktop files & SVGs
-└── .github/workflows/         # CI build/test + release packaging workflows
 ```
 
 ---
