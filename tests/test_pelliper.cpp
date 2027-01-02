@@ -31,11 +31,15 @@ class MockDaemon
 public:
     MockDaemon()
     {
-        Q_ASSERT(m_tmpDir.isValid());
+        const bool tmpValid = m_tmpDir.isValid();
+        Q_ASSERT(tmpValid);
+        Q_UNUSED(tmpValid);
         qputenv("XDG_RUNTIME_DIR", m_tmpDir.path().toUtf8());
         QDir(m_tmpDir.path()).mkpath(QStringLiteral("pelliper"));
         const QString sockPath = m_tmpDir.path() + QStringLiteral("/pelliper/daemon.sock");
-        Q_ASSERT(m_server.listen(sockPath));
+        const bool listening = m_server.listen(sockPath);
+        Q_ASSERT(listening);
+        Q_UNUSED(listening);
 
         QObject::connect(&m_server, &QLocalServer::newConnection, &m_server, [this]() {
             auto *conn = m_server.nextPendingConnection();
