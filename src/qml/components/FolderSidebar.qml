@@ -3,7 +3,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import com.pelliper.app
 
-Rectangle {
+Item {
     id: sidebar
 
     property double selectedFolderId: 0

@@ -4,7 +4,15 @@ import QtQuick
 QtObject {
     id: theme
 
+    readonly property SystemPalette activePalette: SystemPalette {
+        colorGroup: SystemPalette.Active
+    }
+    readonly property SystemPalette disabledPalette: SystemPalette {
+        colorGroup: SystemPalette.Disabled
+    }
+
     readonly property bool isDark: Qt.styleHints.colorScheme === Qt.ColorScheme.Dark
+                                   || activePalette.window.hslLightness < 0.5
 
     readonly property int smallSpacing: 4
     readonly property int mediumSpacing: 6
@@ -15,23 +23,25 @@ QtObject {
     readonly property int iconSizeLarge: 32
     readonly property int iconSizeHuge: 64
 
-    readonly property color textColor: isDark ? "#eff0f1" : "#1e1e1e"
-    readonly property color disabledTextColor: isDark ? "#a1a9b1" : "#6e6e6e"
-    readonly property color backgroundColor: isDark ? "#232629" : "#f4f4f5"
-    readonly property color alternateBackgroundColor: isDark ? "#2a2e32" : "#f7f7f8"
-    readonly property color baseColor: isDark ? "#1b1e20" : "#ffffff"
-    readonly property color highlightColor: isDark ? "#2980b9" : "#2e7dd1"
-    readonly property color highlightedTextColor: "#ffffff"
-    readonly property color linkColor: isDark ? "#5dade2" : "#1a67c0"
-    readonly property color buttonColor: isDark ? "#31363b" : "#e8e8ea"
-    readonly property color buttonTextColor: isDark ? "#eff0f1" : "#1e1e1e"
+    readonly property color textColor: activePalette.windowText
+    readonly property color disabledTextColor: disabledPalette.windowText
+    readonly property color backgroundColor: activePalette.window
+    readonly property color alternateBackgroundColor: activePalette.alternateBase
+    readonly property color baseColor: activePalette.base
+    readonly property color highlightColor: activePalette.highlight
+    readonly property color highlightedTextColor: activePalette.highlightedText
+    readonly property color linkColor: isDark
+                                       ? Qt.lighter(activePalette.highlight, 1.35)
+                                       : Qt.darker(activePalette.highlight, 1.15)
+    readonly property color buttonColor: activePalette.button
+    readonly property color buttonTextColor: activePalette.buttonText
 
-    readonly property color positiveTextColor: "#27ae60"
-    readonly property color neutralTextColor: "#f39c12"
-    readonly property color negativeTextColor: "#da4453"
+    readonly property color positiveTextColor: isDark ? "#2ecc71" : "#1e8449"
+    readonly property color neutralTextColor: isDark ? "#f5b041" : "#b9770e"
+    readonly property color negativeTextColor: isDark ? "#f16a6a" : "#c0392b"
 
-    readonly property color separatorColor: isDark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.12)
-    readonly property color hoverColor: isDark ? Qt.rgba(0.16, 0.50, 0.73, 0.18) : Qt.rgba(0.18, 0.49, 0.82, 0.10)
+    readonly property color separatorColor: Qt.alpha(activePalette.windowText, 0.14)
+    readonly property color hoverColor: Qt.alpha(activePalette.highlight, isDark ? 0.18 : 0.12)
 
     readonly property font defaultFont: Qt.application.font
     readonly property font smallFont: Qt.font({
