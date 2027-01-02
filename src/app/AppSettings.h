@@ -45,6 +45,7 @@ class AppSettings : public QObject
     Q_PROPERTY(QString proxyType READ proxyType WRITE setProxyType NOTIFY proxyChanged)
     Q_PROPERTY(QString proxyHost READ proxyHost WRITE setProxyHost NOTIFY proxyChanged)
     Q_PROPERTY(int proxyPort READ proxyPort WRITE setProxyPort NOTIFY proxyChanged)
+    Q_PROPERTY(QVariantMap shortcuts READ shortcuts NOTIFY shortcutsChanged)
 
 public:
     explicit AppSettings(QObject *parent = nullptr);
@@ -140,6 +141,13 @@ public:
     void setProxyPort(int port);
     void applyNetworkProxy() const;
 
+    Q_INVOKABLE QVariantMap shortcuts() const;
+    Q_INVOKABLE QString shortcutFor(const QString &action) const;
+    Q_INVOKABLE QString defaultShortcutFor(const QString &action) const;
+    Q_INVOKABLE void setShortcut(const QString &action, const QString &sequence);
+    Q_INVOKABLE void resetShortcuts();
+    Q_INVOKABLE QString keyEventToSequence(int key, int modifiers) const;
+
     Q_INVOKABLE QVariantMap storageStats() const;
     Q_INVOKABLE bool exportDatabaseSnapshot(const QUrl &destUrl) const;
     Q_INVOKABLE void deleteLocalCache() const;
@@ -176,6 +184,7 @@ Q_SIGNALS:
     void trayUnreadBadgeChanged();
     void notificationScopeChanged();
     void proxyChanged();
+    void shortcutsChanged();
 
 private:
     QSettings m_settings;

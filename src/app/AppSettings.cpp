@@ -9,6 +9,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QKeySequence>
+#include <QMap>
 #include <QNetworkProxy>
 #include <QProcess>
 #include <QStandardPaths>
@@ -733,4 +735,97 @@ bool AppSettings::launchContactsApp() const
         return QProcess::startDetached(sibling, {});
     }
     return QProcess::startDetached(QStringLiteral("pelliper-contacts"), {});
+}
+
+namespace {
+const QMap<QString, QString> &defaultShortcutMap()
+{
+    static const QMap<QString, QString> defaults = {
+        { QStringLiteral("compose"), QStringLiteral("C") },
+        { QStringLiteral("reply"), QStringLiteral("R") },
+        { QStringLiteral("replyAll"), QStringLiteral("A") },
+        { QStringLiteral("forward"), QStringLiteral("F") },
+        { QStringLiteral("star"), QStringLiteral("S") },
+        { QStringLiteral("toggleRead"), QStringLiteral("U") },
+        { QStringLiteral("archive"), QStringLiteral("E") },
+        { QStringLiteral("delete"), QStringLiteral("Delete") },
+        { QStringLiteral("focusSearch"), QStringLiteral("/") },
+        { QStringLiteral("cyclePaneFocus"), QStringLiteral("F6") },
+        { QStringLiteral("settings"), QStringLiteral("Ctrl+,") },
+        { QStringLiteral("quit"), QStringLiteral("Ctrl+Q") }
+    };
+    return defaults;
+}
+} // namespace
+
+QString AppSettings::defaultShortcutFor(const QString &action) const
+{
+    return defaultShortcutMap().value(action);
+}
+
+QString AppSettings::shortcutFor(const QString &action) const
+{
+    const QString key = QStringLiteral("shortcuts/") + action;
+    if (m_settings.contains(key)) {
+        return m_settings.value(key).toString();
+    }
+    return defaultShortcutFor(action);
+}
+
+QVariantMap AppSettings::shortcuts() const
+{
+    QVariantMap out;
+    const auto &defaults = defaultShortcutMap();
+    for (auto it = defaults.cbegin(); it != defaults.cend(); ++it) {
+        out.insert(it.key(), shortcutFor(it.key()));
+    }
+    return out;
+}
+
+void AppSettings::setShortcut(const QString &action, const QString &sequence)
+{
+    if (!defaultShortcutMap().contains(action)) {
+        return;
+    }
+    const QString trimmed = sequence.trimmed();
+    const QString normalized = trimmed.isEmpty()
+        ? QString()
+        : QKeySequence::fromString(trimmed, QKeySequence::PortableText).toString(QKeySequence::PortableText);
+    if (shortcutFor(action) == normalized) {
+        return;
+    }
+    m_settings.setValue(QStringLiteral("shortcuts/") + action, normalized);
+    Q_EMIT shortcutsChanged();
+}
+
+void AppSettings::resetShortcuts()
+{
+    m_settings.beginGroup(QStringLiteral("shortcuts"));
+    m_settings.remove(QString());
+    m_settings.endGroup();
+    Q_EMIT shortcutsChanged();
+}
+
+QString AppSettings::keyEventToSequence(int key, int modifiers) const
+{
+    switch (key) {
+    case Qt::Key_unknown:
+    case Qt::Key_Shift:
+    case Qt::Key_Control:
+    case Qt::Key_Meta:
+    case Qt::Key_Alt:
+    case Qt::Key_AltGr:
+    case Qt::Key_CapsLock:
+    case Qt::Key_NumLock:
+    case Qt::Key_ScrollLock:
+        return {};
+    default:
+        break;
+    }
+    const int cleanMods = modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier | Qt::ShiftModifier);
+    int effectiveMods = cleanMods;
+    if ((cleanMods == Qt::ShiftModifier) && key >= 0x20 && key <= 0x7e && !QChar(key).isLetter()) {
+        effectiveMods = 0;
+    }
+    return QKeySequence(key | effectiveMods).toString(QKeySequence::PortableText);
 }

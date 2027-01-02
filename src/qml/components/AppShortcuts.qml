@@ -15,7 +15,8 @@ Item {
     signal cyclePaneFocusRequested()
 
     Shortcut {
-        sequence: "F6"
+        sequence: appSettings.shortcuts.cyclePaneFocus || ""
+        enabled: sequence.length > 0
         onActivated: shortcutsRoot.cyclePaneFocusRequested()
     }
 
@@ -25,28 +26,28 @@ Item {
         onActivated: shortcutsRoot.composeRequested()
     }
     Shortcut {
-        sequence: "c"
-        enabled: !shortcutsRoot.textInputFocused && accountController.accountCount > 0
+        sequence: appSettings.shortcuts.compose || ""
+        enabled: sequence.length > 0 && !shortcutsRoot.textInputFocused && accountController.accountCount > 0
         onActivated: shortcutsRoot.composeRequested()
     }
     Shortcut {
-        sequence: "r"
-        enabled: !shortcutsRoot.textInputFocused && messageController.messageId > 0
+        sequence: appSettings.shortcuts.reply || ""
+        enabled: sequence.length > 0 && !shortcutsRoot.textInputFocused && messageController.messageId > 0
         onActivated: shortcutsRoot.replyRequested()
     }
     Shortcut {
-        sequence: "a"
-        enabled: !shortcutsRoot.textInputFocused && messageController.messageId > 0
+        sequence: appSettings.shortcuts.replyAll || ""
+        enabled: sequence.length > 0 && !shortcutsRoot.textInputFocused && messageController.messageId > 0
         onActivated: shortcutsRoot.replyAllRequested()
     }
     Shortcut {
-        sequence: "f"
-        enabled: !shortcutsRoot.textInputFocused && messageController.messageId > 0
+        sequence: appSettings.shortcuts.forward || ""
+        enabled: sequence.length > 0 && !shortcutsRoot.textInputFocused && messageController.messageId > 0
         onActivated: shortcutsRoot.forwardRequested()
     }
     Shortcut {
-        sequence: "s"
-        enabled: !shortcutsRoot.textInputFocused && messageController.messageId > 0
+        sequence: appSettings.shortcuts.star || ""
+        enabled: sequence.length > 0 && !shortcutsRoot.textInputFocused && messageController.messageId > 0
         onActivated: {
             const nextStar = !messageController.starred
             messageController.toggleStar(messageController.messageId, nextStar)
@@ -54,8 +55,8 @@ Item {
         }
     }
     Shortcut {
-        sequence: "u"
-        enabled: !shortcutsRoot.textInputFocused && messageController.messageId > 0
+        sequence: appSettings.shortcuts.toggleRead || ""
+        enabled: sequence.length > 0 && !shortcutsRoot.textInputFocused && messageController.messageId > 0
         onActivated: {
             const markRead = messageController.unread
             messageController.toggleRead(messageController.messageId, markRead)
@@ -63,8 +64,8 @@ Item {
         }
     }
     Shortcut {
-        sequence: "e"
-        enabled: !shortcutsRoot.textInputFocused && messageController.messageId > 0
+        sequence: appSettings.shortcuts.archive || ""
+        enabled: sequence.length > 0 && !shortcutsRoot.textInputFocused && messageController.messageId > 0
         onActivated: {
             const id = messageController.messageId
             messageController.archiveMessage(id)
@@ -72,8 +73,8 @@ Item {
         }
     }
     Shortcut {
-        sequences: ["Delete", "#"]
-        enabled: !shortcutsRoot.textInputFocused && messageController.messageId > 0
+        sequence: appSettings.shortcuts["delete"] || ""
+        enabled: sequence.length > 0 && !shortcutsRoot.textInputFocused && messageController.messageId > 0
         onActivated: {
             const id = messageController.messageId
             messageController.deleteMessage(id)
@@ -81,16 +82,18 @@ Item {
         }
     }
     Shortcut {
-        sequence: "/"
-        enabled: !shortcutsRoot.textInputFocused
+        sequence: appSettings.shortcuts.focusSearch || ""
+        enabled: sequence.length > 0 && !shortcutsRoot.textInputFocused
         onActivated: shortcutsRoot.focusSearchRequested()
     }
     Shortcut {
-        sequences: [StandardKey.Preferences]
+        sequence: appSettings.shortcuts.settings || ""
+        enabled: sequence.length > 0
         onActivated: shortcutsRoot.settingsRequested()
     }
     Shortcut {
-        sequences: [StandardKey.Quit]
+        sequence: appSettings.shortcuts.quit || ""
+        enabled: sequence.length > 0
         onActivated: Qt.quit()
     }
 }

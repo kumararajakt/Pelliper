@@ -763,28 +763,175 @@ Controls.Dialog {
 
             // Page 3: Shortcuts
             Controls.ScrollView {
+                id: shortcutsScroll
                 contentWidth: availableWidth
                 padding: Theme.largeSpacing * 1.5
+                property string recordingAction: ""
+
                 ColumnLayout {
-                    spacing: Theme.smallSpacing
-                    Controls.Label { text: qsTr("Keyboard Shortcuts"); font.bold: true; font.pixelSize: 18; color: Theme.textColor }
+                    width: shortcutsScroll.availableWidth
+                    spacing: Theme.mediumSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Controls.Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Keyboard Shortcuts")
+                            font.bold: true
+                            font.pixelSize: 18
+                            color: Theme.textColor
+                        }
+                        Controls.Button {
+                            text: qsTr("Reset All")
+                            onClicked: {
+                                shortcutsScroll.recordingAction = ""
+                                appSettings.resetShortcuts()
+                            }
+                        }
+                    }
+
                     Rectangle { Layout.fillWidth: true; height: 1; color: Theme.separatorColor }
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Click a shortcut to record a new key combination. Press Esc to cancel.")
+                        color: Theme.disabledTextColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        wrapMode: Text.WordWrap
+                    }
+
                     Repeater {
                         model: [
-                            { key: "N / Ctrl+N", desc: qsTr("Compose new message") },
-                            { key: "R / A / F", desc: qsTr("Reply / Reply All / Forward") },
-                            { key: "E / Delete", desc: qsTr("Archive / Delete message") },
-                            { key: "S / U", desc: qsTr("Toggle Star / Toggle Read") },
-                            { key: "J / K or ↑ / ↓", desc: qsTr("Next / Previous message") },
-                            { key: "Return", desc: qsTr("Open selected message in new window") },
-                            { key: "F6", desc: qsTr("Cycle focus between Sidebar, List, and Message View") },
-                            { key: "/ or Ctrl+F", desc: qsTr("Focus search bar") }
+                            { id: "compose", desc: qsTr("Compose new message") },
+                            { id: "reply", desc: qsTr("Reply") },
+                            { id: "replyAll", desc: qsTr("Reply All") },
+                            { id: "forward", desc: qsTr("Forward") },
+                            { id: "star", desc: qsTr("Toggle Star") },
+                            { id: "toggleRead", desc: qsTr("Toggle Read / Unread") },
+                            { id: "archive", desc: qsTr("Archive message") },
+                            { id: "delete", desc: qsTr("Delete message") },
+                            { id: "focusSearch", desc: qsTr("Focus search bar") },
+                            { id: "cyclePaneFocus", desc: qsTr("Cycle focus between Sidebar, List, and Message View") },
+                            { id: "settings", desc: qsTr("Open Settings") },
+                            { id: "quit", desc: qsTr("Quit Pelliper") }
                         ]
-                        delegate: RowLayout {
+                        delegate: Rectangle {
+                            id: shortcutRow
+                            readonly property bool isRecording: shortcutsScroll.recordingAction === modelData.id
+                            readonly property string currentSeq: appSettings.shortcuts[modelData.id] || ""
+                            readonly property string defaultSeq: appSettings.defaultShortcutFor(modelData.id)
                             Layout.fillWidth: true
-                            Controls.Label { text: modelData.key; font.bold: true; Layout.preferredWidth: 160 }
-                            Controls.Label { text: modelData.desc; Layout.fillWidth: true }
+                            implicitHeight: shortcutRowLayout.implicitHeight + Theme.smallSpacing * 2
+                            radius: 6
+                            color: isRecording ? Theme.hoverColor : Theme.baseColor
+                            border.width: 1
+                            border.color: isRecording ? Theme.highlightColor : Theme.separatorColor
+
+                            RowLayout {
+                                id: shortcutRowLayout
+                                anchors {
+                                    left: parent.left
+                                    right: parent.right
+                                    verticalCenter: parent.verticalCenter
+                                    leftMargin: Theme.largeSpacing
+                                    rightMargin: Theme.largeSpacing
+                                }
+                                spacing: Theme.mediumSpacing
+
+                                Controls.Label {
+                                    Layout.fillWidth: true
+                                    text: modelData.desc
+                                    color: Theme.textColor
+                                    elide: Text.ElideRight
+                                }
+
+                                Controls.Button {
+                                    id: recordBtn
+                                    Layout.preferredWidth: 140
+                                    highlighted: shortcutRow.isRecording
+                                    palette.buttonText: shortcutRow.isRecording ? Theme.highlightedTextColor : Theme.buttonTextColor
+                                    palette.brightText: shortcutRow.isRecording ? Theme.highlightedTextColor : Theme.buttonTextColor
+                                    text: shortcutRow.isRecording
+                                        ? qsTr("Press keys…")
+                                        : (shortcutRow.currentSeq.length > 0 ? shortcutRow.currentSeq : qsTr("Not set"))
+                                    contentItem: Controls.Label {
+                                        text: parent.text
+                                        font.bold: shortcutRow.currentSeq.length > 0 || shortcutRow.isRecording
+                                        color: shortcutRow.isRecording
+                                            ? Theme.highlightedTextColor
+                                            : (shortcutRow.currentSeq.length > 0 ? Theme.textColor : Theme.disabledTextColor)
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        elide: Text.ElideRight
+                                    }
+                                    onClicked: {
+                                        if (shortcutRow.isRecording) {
+                                            shortcutsScroll.recordingAction = ""
+                                        } else {
+                                            shortcutsScroll.recordingAction = modelData.id
+                                            recordBtn.forceActiveFocus()
+                                        }
+                                    }
+                                    onActiveFocusChanged: {
+                                        if (!activeFocus && shortcutRow.isRecording) {
+                                            shortcutsScroll.recordingAction = ""
+                                        }
+                                    }
+                                    Keys.onPressed: (event) => {
+                                        if (!shortcutRow.isRecording) {
+                                            return
+                                        }
+                                        event.accepted = true
+                                        if (event.key === Qt.Key_Escape) {
+                                            shortcutsScroll.recordingAction = ""
+                                            return
+                                        }
+                                        const seq = appSettings.keyEventToSequence(event.key, event.modifiers)
+                                        if (seq.length > 0) {
+                                            appSettings.setShortcut(modelData.id, seq)
+                                            shortcutsScroll.recordingAction = ""
+                                        }
+                                    }
+                                }
+
+                                Controls.ToolButton {
+                                    visible: shortcutRow.currentSeq.length > 0
+                                    implicitWidth: 26
+                                    implicitHeight: 26
+                                    padding: 0
+                                    text: "×"
+                                    Controls.ToolTip.visible: hovered
+                                    Controls.ToolTip.text: qsTr("Clear shortcut")
+                                    onClicked: {
+                                        shortcutsScroll.recordingAction = ""
+                                        appSettings.setShortcut(modelData.id, "")
+                                    }
+                                }
+
+                                Controls.ToolButton {
+                                    visible: shortcutRow.currentSeq !== shortcutRow.defaultSeq
+                                    implicitWidth: 26
+                                    implicitHeight: 26
+                                    padding: 0
+                                    text: "↺"
+                                    Controls.ToolTip.visible: hovered
+                                    Controls.ToolTip.text: qsTr("Reset to default (%1)").arg(shortcutRow.defaultSeq)
+                                    onClicked: {
+                                        shortcutsScroll.recordingAction = ""
+                                        appSettings.setShortcut(modelData.id, shortcutRow.defaultSeq)
+                                    }
+                                }
+                            }
                         }
+                    }
+
+                    Controls.Label {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.smallSpacing
+                        text: qsTr("List navigation: ↑ / ↓, Home / End, Page Up / Page Down.")
+                        color: Theme.disabledTextColor
+                        font.pointSize: Theme.smallFont.pointSize
+                        wrapMode: Text.WordWrap
                     }
                 }
             }

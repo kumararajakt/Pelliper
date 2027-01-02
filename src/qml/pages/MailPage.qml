@@ -33,7 +33,8 @@ Controls.Page {
 
     property int focusedPaneIndex: 1
     Shortcut {
-        sequence: "F6"
+        sequence: appSettings.shortcuts.cyclePaneFocus || ""
+        enabled: sequence.length > 0
         onActivated: {
             mainPage.focusedPaneIndex = (mainPage.focusedPaneIndex + 1) % 3
             if (mainPage.focusedPaneIndex === 0 && folderSidebar.visible) {
